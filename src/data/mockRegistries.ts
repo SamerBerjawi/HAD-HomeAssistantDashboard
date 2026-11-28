@@ -3839,7 +3839,7 @@ export const MOCK_STATES: Record<string, HAState> = {
   },
   'sensor.ookla_speedtest_last_test': {
     entity_id: 'sensor.ookla_speedtest_last_test',
-    state: '14 minutes ago',
+    state: new Date(Date.now() - 14 * 60_000).toISOString(),
     attributes: {
       friendly_name: 'Last Speed Test'
     }

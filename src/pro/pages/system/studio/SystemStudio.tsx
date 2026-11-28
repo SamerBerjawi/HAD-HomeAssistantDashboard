@@ -18,6 +18,7 @@ import { hostLines, hostSamples, type HostView } from './hostSamples';
 import { useSystemHost } from '../../../hooks/useSystemHost';
 import { useNetworkHome } from '../../../hooks/useNetworkHome';
 import { routerSamples, type RouterView } from './routerSamples';
+import { adguardSamples, speedSamples, type AdGuardView, type SpeedView } from './netSamples';
 import { SYSTEM_BATCHES, SYSTEM_PARTS, type ConceptId, type Part } from './systemCatalog';
 
 const TAB_KEY = 'had.pro.systemStudio.tab';
@@ -96,22 +97,47 @@ function useLiveRouter(): RouterView | null {
   );
 }
 
+/** Your AdGuard Home with the recorder's history; its switches and list services work, as on the live page. */
+function useLiveAdGuard(): AdGuardView | null {
+  const net = useNetworkHome('adguard');
+  return useMemo(() => (net.adguard ? { a: net.adguard, history: net.adguardHistory, loading: net.loadingHistory, act: { toggle: net.toggle, service: net.adguardService } } : null), [net.adguard, net.adguardHistory, net.loadingHistory, net.toggle, net.adguardService]);
+}
+/** Your speed test with the recorder's history; Run a test works (asked first). */
+function useLiveSpeed(): SpeedView | null {
+  const net = useNetworkHome('speed');
+  return useMemo(() => (net.speed ? { s: net.speed, history: net.speedHistory, loading: net.loadingHistory, act: { run: net.runTest } } : null), [net.speed, net.speedHistory, net.loadingHistory, net.runTest]);
+}
+interface Live {
+  nas: NasStorageView | null;
+  host: HostView | null;
+  router: RouterView | null;
+  adguard: AdGuardView | null;
+  speed: SpeedView | null;
+}
+
 interface State {
   id: string;
   label: string;
   v: NasStorageView;
   h: HostView;
   r: RouterView;
+  a: AdGuardView;
+  s: SpeedView;
 }
 /** The samples for a part: NAS and host samples side by side (each concept reads its own). */
-function statesFor(part: Part, live: NasStorageView | null, liveHost: HostView | null, liveRouter: RouterView | null): State[] {
+function statesFor(part: Part, live: Live): State[] {
   const nas = nasSamples();
   const host = hostSamples();
   const router = routerSamples();
-  const r0 = router[0].r;
-  if (part.subject === 'router') return [...(liveRouter ? [{ id: 'live', label: 'Yours', v: nas[0].v, h: host[0].h, r: liveRouter }] : []), ...router.map((x, i) => ({ ...x, v: nas[i % nas.length].v, h: host[i % host.length].h }))];
-  if (part.subject === 'host') return [...(liveHost ? [{ id: 'live', label: 'Yours', v: nas[0].v, h: liveHost, r: r0 }] : []), ...host.map((x, i) => ({ ...x, v: nas[i % nas.length].v, r: r0 }))];
-  return [...(live ? [{ id: 'live', label: 'Yours (no history here)', v: live, h: host[0].h, r: r0 }] : []), ...nas.map((x, i) => ({ ...x, h: host[i % host.length].h, r: r0 }))];
+  const ag = adguardSamples();
+  const sp = speedSamples();
+  const base = { v: nas[0].v, h: host[0].h, r: router[0].r, a: ag[0].a, s: sp[0].s };
+  const yours = (x: Partial<State> | null, label = 'Yours') => (x ? [{ ...base, id: 'live', label, ...x }] : []);
+  if (part.subject === 'speed') return [...yours(live.speed && { s: live.speed }), ...sp.map((x) => ({ ...base, ...x }))];
+  if (part.subject === 'adguard') return [...yours(live.adguard && { a: live.adguard }), ...ag.map((x) => ({ ...base, ...x }))];
+  if (part.subject === 'router') return [...yours(live.router && { r: live.router }), ...router.map((x, i) => ({ ...base, ...x, v: nas[i % nas.length].v, h: host[i % host.length].h }))];
+  if (part.subject === 'host') return [...yours(live.host && { h: live.host }), ...host.map((x, i) => ({ ...base, ...x, v: nas[i % nas.length].v }))];
+  return [...yours(live.nas && { v: live.nas }, 'Yours (no history here)'), ...nas.map((x, i) => ({ ...base, ...x, h: host[i % host.length].h }))];
 }
 
 function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; text: string; icon?: IconSvgElement }[]; onChange: (v: T) => void }) {
@@ -151,8 +177,8 @@ function Stage({ dark, width, page, children }: { dark: boolean; width: number; 
   );
 }
 
-function PartSection({ part, live, liveHost, liveRouter }: { part: Part; live: NasStorageView | null; liveHost: HostView | null; liveRouter: RouterView | null }) {
-  const states = useMemo(() => statesFor(part, live, liveHost, liveRouter), [part, live, liveHost, liveRouter]);
+function PartSection({ part, live }: { part: Part; live: Live }) {
+  const states = useMemo(() => statesFor(part, live), [part, live]);
   const [stateId, setStateId] = useState(states[0].id);
   const [theme, setTheme] = useState<Theme>('dark');
   const [width, setWidth] = useState<Width>('desktop');
@@ -232,8 +258,8 @@ function PartSection({ part, live, liveHost, liveRouter }: { part: Part; live: N
           </div>
           <div className="flex gap-3 overflow-x-auto pb-1">
             {themes.map((dark) => (
-              <Stage key={String(dark)} dark={dark} width={WIDTH[width]} page={part.subject === 'router' ? 'network' : 'system'}>
-                <c.Component key={stateId} v={cur.v} h={cur.h} r={cur.r} />
+              <Stage key={String(dark)} dark={dark} width={WIDTH[width]} page={part.subject === 'router' || part.subject === 'adguard' || part.subject === 'speed' ? 'network' : 'system'}>
+                <c.Component key={stateId} v={cur.v} h={cur.h} r={cur.r} a={cur.a} s={cur.s} />
               </Stage>
             ))}
           </div>
@@ -313,9 +339,12 @@ function readTab(): Tab {
 
 export default function SystemStudio() {
   const [tab, setTab] = useState<Tab>(readTab);
-  const live = useLiveNas();
-  const liveHost = useLiveHost();
-  const liveRouter = useLiveRouter();
+  const nas = useLiveNas();
+  const host = useLiveHost();
+  const router = useLiveRouter();
+  const adguard = useLiveAdGuard();
+  const speed = useLiveSpeed();
+  const live = useMemo<Live>(() => ({ nas, host, router, adguard, speed }), [nas, host, router, adguard, speed]);
   const choose = (t: Tab) => {
     setTab(t);
     try {
@@ -348,7 +377,7 @@ export default function SystemStudio() {
           </div>
           <Segmented<Tab> label="Section" value={tab} onChange={choose} options={[{ id: 'plan', text: 'Plan' }, ...SYSTEM_PARTS.map((p) => ({ id: p.id as Tab, text: `${p.batch} · ${p.title}` }))]} />
         </header>
-        {tab === 'plan' ? <PlanSection live={live} /> : part ? <PartSection key={part.id} part={part} live={live} liveHost={liveHost} liveRouter={liveRouter} /> : null}
+        {tab === 'plan' ? <PlanSection live={live.nas} /> : part ? <PartSection key={part.id} part={part} live={live} /> : null}
       </main>
     </div>
   );

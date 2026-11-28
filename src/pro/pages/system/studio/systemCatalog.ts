@@ -13,6 +13,8 @@ import { FansControls, FansDials, FansProfiles, ThroughputCards, ThroughputRows,
 import type { HostView } from './hostSamples';
 import type { RouterView } from './routerSamples';
 import { ROUTER_PARTS } from './routerCatalog';
+import { NET_PARTS } from './netCatalog';
+import type { AdGuardView, SpeedView } from './netSamples';
 import { CpuBars, CpuGauges, CpuSwitcher, OverviewFacts, OverviewMachine, OverviewStory } from './HostCpuConcepts';
 import { NetCharts, NetInterface, NetSwitcher, SpaceBars, SpaceGauges, SpaceTrend } from './HostResourceConcepts';
 
@@ -23,14 +25,14 @@ export interface Concept {
   idea: string;
   strengths: string[];
   tradeoffs: string[];
-  /** NAS concepts read `v`, host concepts `h`, router concepts `r`; the studio passes all three. */
-  Component: ComponentType<{ v: NasStorageView; h: HostView; r: RouterView }>;
+  /** NAS concepts read `v`, host `h`, router `r`, AdGuard `a`, speed test `s`; the studio passes them all. */
+  Component: ComponentType<{ v: NasStorageView; h: HostView; r: RouterView; a: AdGuardView; s: SpeedView }>;
 }
 export interface Part {
   id: string;
   batch: number;
   /** What the samples are of: the NAS (default), the Home Assistant host or the router. */
-  subject?: 'nas' | 'host' | 'router';
+  subject?: 'nas' | 'host' | 'router' | 'adguard' | 'speed';
   title: string;
   /** What classic shows there, all of which every concept carries. */
   reads: string;
@@ -430,7 +432,8 @@ export const SYSTEM_PARTS: Part[] = [
       }
     ]
   },
-  ...ROUTER_PARTS
+  ...ROUTER_PARTS,
+  ...NET_PARTS
 ];
 
 export interface Batch {
@@ -445,6 +448,6 @@ export const SYSTEM_BATCHES: Batch[] = [
   { id: 2, title: 'NAS · overview', status: 'chosen', parts: [{ name: 'Status & controls', note: 'identity, server and temperature status, runtime, last boot, reboot / shutdown / wake' }, { name: 'Processor & memory', note: 'CPU model, cores, clock, usage, temperature; RAM used, free, usable, cache' }, { name: 'Throughput', note: 'LAN, disk and volume rates with history' }, { name: 'Fans & power', note: 'fan status and speeds, fan and power modes' }] },
   { id: 3, title: 'Home Assistant host', status: 'chosen', parts: [{ name: 'Overview', note: 'uptime, address, how it is' }, { name: 'Processor', note: 'use, temperature, load averages, history' }, { name: 'Memory & disk', note: 'used, free, total' }, { name: 'Network', note: 'end0 rates and packets, history' }] },
   { id: 4, title: 'TP-Link router', status: 'chosen', parts: [{ name: 'Overview', note: 'internet, addresses, load, restart, router page' }, { name: 'Clients', note: 'networks, bands, signal, speeds, top users, weak Wi-Fi, block, reserve' }, { name: 'Wi-Fi', note: 'home, guest, IoT and MLO by band' }, { name: 'Mesh', note: 'units, links, devices' }, { name: 'Who came and went', note: 'online / offline and new devices from the recorder' }] },
-  { id: 5, title: 'AdGuard Home', status: 'later', parts: [{ name: 'DNS traffic', note: 'queries and blocks over time' }, { name: 'Protection', note: 'master switch and policies' }, { name: 'Activity & threats', note: 'ratio, malware, adult, safe search' }, { name: 'Performance', note: 'rules and speed' }] },
-  { id: 6, title: 'Speed test', status: 'later', parts: [{ name: 'Overview', note: 'down, up, ping, jitter, server' }, { name: 'History', note: 'bandwidth and latency' }, { name: 'Bufferbloat', note: 'grade and jitter under load' }, { name: 'Plan', note: 'measured against what you pay for' }] }
+  { id: 5, title: 'AdGuard Home', status: 'chosen', parts: [{ name: 'Overview', note: 'protection, queries, blocked, rules, answer time, version' }, { name: 'DNS traffic', note: 'rolling 24 h counts over time' }, { name: 'Policies', note: 'five switches with what each caught' }, { name: 'Filter lists', note: 'add, turn on / off, remove, refresh' }] },
+  { id: 6, title: 'Speed test', status: 'chosen', parts: [{ name: 'Overview', note: 'down, up, ping, jitter, server, run a test' }, { name: 'History', note: 'bandwidth and latency' }, { name: 'Bufferbloat', note: 'grade and jitter under load' }, { name: 'Plan', note: 'measured against what you pay for' }] }
 ];

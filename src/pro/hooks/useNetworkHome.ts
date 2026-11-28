@@ -94,9 +94,23 @@ export function useNetworkHome(tab: NetTab) {
     window.open(router.adminUrl, '_blank', 'noopener,noreferrer');
   }, [router?.adminUrl, router?.dataFetching, toggle]);
 
+  /** Starts a test the way the integration takes it; the line is busy for about half a minute. */
+  const runTest = useCallback(() => {
+    const run = speed?.run;
+    if (!run) return;
+    if (run.kind === 'button') press(run.entityId);
+    else if (run.kind === 'ookla') void callHAService('ookla_speedtest', 'run_speedtest', {}).catch(() => undefined);
+    else void callHAService('homeassistant', 'update_entity', { entity_id: run.entityId }).catch(() => undefined);
+  }, [speed?.run, press, callHAService]);
+  /** AdGuard's filter-list services take no entity target. */
+  const adguardService = useCallback(
+    (service: 'add_url' | 'remove_url' | 'enable_url' | 'disable_url' | 'refresh', data: Record<string, unknown>): Promise<unknown> => callHAService('adguard', service, data).catch(() => undefined),
+    [callHAService]
+  );
+
   const any = !!(router || adguard || speed);
   const offline = connection === 'disconnected';
   const waiting = !any && (loading || (!offline && !registry?.length));
-  return { router, adguard, speed, range, setRange, presence, routerService, pauseForAdmin, adguardHistory, speedHistory, loadingHistory, refresh, toggle, press, loading: waiting, notSetUp: !any && !waiting && !offline, offline };
+  return { router, adguard, speed, range, setRange, presence, routerService, pauseForAdmin, runTest, adguardService, adguardHistory, speedHistory, loadingHistory, refresh, toggle, press, loading: waiting, notSetUp: !any && !waiting && !offline, offline };
 }
 export type NetworkHome = ReturnType<typeof useNetworkHome>;

@@ -1,6 +1,6 @@
 # System & Network studio: the classic information, designed section by section
 
-Status: **batch 1 (NAS storage) chosen and live, 2026-11-28: Sleds, Ring, Gauges. Batch 2 (NAS overview) chosen and live: status line with the NAS front, spec sheet, three charts, fan dials. Batch 3 (Home Assistant host) chosen and live: machine overview, gauges & loads, memory and disk trend, two network charts. Batch 4 (TP-Link router) chosen and live: the path, attention first, a card per network, the mesh tree, every client with who came and went.**
+Status: **batch 1 (NAS storage) chosen and live, 2026-11-28: Sleds, Ring, Gauges. Batch 2 (NAS overview) chosen and live: status line with the NAS front, spec sheet, three charts, fan dials. Batch 3 (Home Assistant host) chosen and live: machine overview, gauges & loads, memory and disk trend, two network charts. Batch 4 (TP-Link router) chosen and live: the path, attention first, a card per network, the mesh tree, every client with who came and went. Batch 5 (AdGuard Home) chosen and live: the gauge, four charts, policy tiles, suggested lists. Batch 6 (speed test) chosen and live: the result line, two charts, the mixed latency card, plan dials.**
 
 Owner, 2026-11-28: the first Pro port of the System and Network pages was too basic next to classic
 ("I want the exact same information in both"). The five tabs (Home Assistant host, UGreen NAS,
@@ -28,8 +28,8 @@ Fixed alongside: a bay whose sensors are split between `sensor.dxp_pool_1_disk_N
 | 2 | NAS · overview | Status & controls, Processor & memory, Throughput, Fans & power |
 | 3 | Home Assistant host | Overview, Processor, Memory & disk, Network |
 | 4 | TP-Link router | Overview, Clients, Wi-Fi, Mesh, Who came and went |
-| 5 | AdGuard Home | DNS traffic, Protection, Activity & threats, Performance |
-| 6 | Speed test | Overview, History, Bufferbloat, Plan |
+| 5 | AdGuard Home | Overview, DNS traffic, Policies, Filter lists |
+| 6 | Speed test | Overview, History, Latency under load, Your plan |
 
 ## Batch 1 · NAS storage
 
@@ -121,3 +121,56 @@ Later the same day, owner: "combine All clients with Who came and went". The att
 (`ClientsActivity`) has the network spread, the digest's four tiles and every device, online first, with its lane across
 the window, signal and network (on a phone the lane goes under the name). The separate "Who came and went" section and the
 digest's first-seen / latest lists are gone from the live page; new devices carry a mark in the list and sit in "New and blocked".
+
+## Batch 5 · AdGuard Home
+
+Owner, 2026-11-28: "let's do AdGuard and Speedtest". What the core `adguard` integration gives: eight sensors (DNS
+queries, blocked, blocked ratio, safe browsing blocked, safe searches enforced, parental control blocked, rules count,
+average processing speed), all rolling totals over AdGuard's statistics window (24 hours unless changed), so a history
+point is "the last day, as of then"; six switches (protection is the master: off bypasses every filter; turning the
+query log off stops every sensor updating); an update entity on the HA OS app only; and the services `add_url` (needs a
+`refresh` before it applies), `remove_url`, `enable_url`, `disable_url`, `refresh`. No entity lists your filter lists,
+so HAD can't show them. Top domains and clients would need AdGuard's own API (`ADGUARD_URL`, not set here): left out.
+
+Reading fixes in `lib/network/network.ts`: version and any update from `update.adguard*`.
+
+| Part | A | B | C | Recommended |
+|---|---|---|---|---|
+| Overview | **Shield**: protected or not as the headline, the switch, four tiles, version | **Status line**: light, status, numbers inline, switch | **Gauge**: share blocked as the dial, switch, queries / allowed / blocked | A |
+| DNS traffic | **Four charts**: classic | **One chart**: queries and blocked as two lines, threat counts as tiles | **Share**: today's split as a bar, the share blocked over time | B |
+| Policies | **List**: switches with what each caught | **Tiles**: a tile per policy, its count as the number | **Layers**: protection on top, filters under it, the query log apart | C |
+| Filter lists | **Suggested**: rules and answer time, four well-known lists with Add, Refresh | **By address**: address and name, Add / Turn on / Turn off / Remove, Refresh | **Compact**: rule count, Refresh, lists as pills | A |
+
+Asked first: protection off, query log off (it freezes the page), adding, turning off, turning on and removing a list.
+Adding then refreshes, as AdGuard needs. Samples (`netSamples.ts`): a busy home with an update waiting, a quiet flat
+with two policies off and no history yet, and protection off with the query log off.
+
+Owner's picks, 2026-11-28: **C, A, B, A** (Gauge, Four charts, Tiles, Suggested), now the live AdGuard Home tab
+(`AdGuardTab` renders the concepts on `useNetworkHome`).
+
+## Batch 6 · Speed test
+
+What the Ookla Speedtest integration (HACS, `ookla_speedtest`) gives: download, upload, ping (with lowest and highest),
+ping and jitter while downloading and uploading, jitter, the bufferbloat grade, download and upload as a share of your
+plan, ISP, server, result link and last test. Its entity names differ from its README (`download_ping` vs
+`ping_during_download`, `ping_min` vs `ping_low`, `download_plan_compliance` vs `download_percent`); the reader takes
+both. The latency and plan sensors are disabled by default and the plan speeds are set in its options, so those parts
+say how to turn them on. It has no button: a test runs through `ookla_speedtest.run_speedtest`. The core Speedtest.net
+integration has download, upload and ping only and runs by updating its download sensor. The grade is the integration's:
+the worse loaded ping less the idle ping, A+ ≤ 5, A ≤ 30, B ≤ 60, C ≤ 120, D ≤ 300, E ≤ 600 ms, F above.
+
+| Part | A | B | C | Recommended |
+|---|---|---|---|---|
+| Overview | **Readouts**: classic's large numbers, facts as tiles | **Dials**: down and up on the plan's scale, the rest as one line | **Line**: the result as one line | B |
+| History | **Two charts**: classic | **Switcher**: four tiles pick one large chart | **Results**: each change in the result with bars | B |
+| Latency under load | **Grade**: the letter, then a table of pings and jitters | **Ladder**: idle / downloading / uploading ping as bars, highest as a line | **Bands**: the A+ to F scale with your mark | B |
+| Your plan | **Gauges**: classic's dials | **Bars**: measured against a plan line | **Sentence**: "You get 95% of …" | B |
+
+Run a test asks first (it fills the line for about half a minute). History is the recorder's hourly statistics, so an
+hour without a test repeats the last result. Samples: fibre doing what it should, cable with lag under load and below
+plan, and the core Speedtest.net integration. The demo's `last_test` is now a timestamp, as the integration's is.
+
+Owner's picks, 2026-11-28: **C, A, a mix of A, B and C, A** (Line, Two charts, `BloatMix`, Gauges), now the live Speed
+test tab. The mix: A's letter and what it means with C's A+ to F scale beside it, then B's ladder with A's jitters on
+each row. A row without a loaded ping (the demo's, or Ookla's sensors still off) shows its jitter without a bar.
+

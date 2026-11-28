@@ -48,6 +48,23 @@ describe('pro network readers', () => {
   });
 });
 
+describe('speed test reader', () => {
+  it('reads both Ookla name schemes, the rise under load and how to run a test', () => {
+    const named = readSpeedTest({ 'sensor.ookla_speedtest_ping': st('10'), 'sensor.ookla_speedtest_download_ping': st('40'), 'sensor.ookla_speedtest_upload_ping': st('70'), 'sensor.ookla_speedtest_ping_min': st('8'), 'sensor.ookla_speedtest_last_test': st('2026-11-28T10:00:00+00:00') })!;
+    expect([named.pingDown, named.pingUp, named.bloat, named.pingMin]).toEqual([40, 70, 60, 8]);
+    expect(named.lastTest).toBe(Date.UTC(2026, 10, 28, 10));
+    expect(named.run).toEqual({ kind: 'ookla' });
+    const readme = readSpeedTest({ 'sensor.ookla_speedtest_ping': st('10'), 'sensor.ookla_speedtest_ping_during_download': st('25'), 'sensor.ookla_speedtest_ping_low': st('9'), 'sensor.ookla_speedtest_download_percent': st('80') })!;
+    expect([readme.pingDown, readme.bloat, readme.pingMin, readme.downloadPlan]).toEqual([25, 15, 9, 80]);
+  });
+
+  it('runs the core integration by updating its download sensor, with no rise under load', () => {
+    const core = readSpeedTest({ 'sensor.speedtest_download': st('500'), 'sensor.speedtest_ping': st('9') })!;
+    expect(core.run).toEqual({ kind: 'update', entityId: 'sensor.speedtest_download' });
+    expect([core.bloat, core.lastTest]).toEqual([null, null]);
+  });
+});
+
 describe('bucketHistory', () => {
   it('carries the last value into each bucket and is empty without data', () => {
     const start = 0;
