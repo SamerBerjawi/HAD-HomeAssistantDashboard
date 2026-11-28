@@ -18,6 +18,7 @@ import ProMobility from './pages/ProMobility';
 import ProMedia from './pages/ProMedia';
 import ProEnergy from './pages/ProEnergy';
 import ProVacuums from './pages/ProVacuums';
+import ProSystem from './pages/ProSystem';
 import ProToaster from './components/toasts/ProToaster';
 
 // Design Studio Hub + per-page studios (dev builds only, never bundled in production).
@@ -192,6 +193,8 @@ export default function ProApp() {
           <ProEnergy />
         ) : activeTab === 'vacuums' ? (
           <ProVacuums />
+        ) : activeTab === 'system' ? (
+          <ProSystem />
         ) : activeTab === 'settings' ? (
           <Suspense fallback={null}>
             <ProSettings />

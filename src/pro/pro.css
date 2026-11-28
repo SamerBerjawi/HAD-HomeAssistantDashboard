@@ -1216,3 +1216,4 @@
 @keyframes had-dash { to { stroke-dashoffset: -100; } }
 /* Vacuums page accent (agent's call, 2026-11-28): the Room page's vacuum teal. */
 .pro[data-page='vacuums'] { --pro-h: 200; --pro-c: 0.12; }
+.pro[data-page='system'] { --pro-h: 235; --pro-c: 0.14; }
