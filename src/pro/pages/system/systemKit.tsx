@@ -4,11 +4,11 @@
  * gauge card with used and free rows, and the "no history" line that stands in for a chart.
  */
 import type { ReactNode } from 'react';
-import { Chip } from '@heroui/react';
+import { Chip, Switch } from '@heroui/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { Alert02Icon, ChartLineData01Icon, CheckmarkCircle02Icon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
-import { ArcGauge } from '../../ui/bklit/GaugeChart';
+import { ArcGauge, loadZones, type GaugeZone } from '../../ui/bklit/GaugeChart';
 
 export type Tone = 'success' | 'warning' | 'danger';
 export const TONE_COLOR: Record<Tone, string> = { success: 'var(--success)', warning: 'var(--warning)', danger: 'var(--danger)' };
@@ -104,7 +104,7 @@ export function UsageCard({ title, icon, percent, used, free, total, warn, bad, 
   return (
     <Card title={title} icon={icon} aside={chip ?? <StatusChip tone={tone}>{words[tone === 'success' ? 0 : tone === 'warning' ? 1 : 2]}</StatusChip>}>
       <div className="@container mx-auto w-full max-w-[220px]">
-        <ArcGauge className="w-full" value={percent} centerText={`${percent.toFixed(0)}%`} label={total ? `of ${total}` : 'used'} icon={icon} accentColor={TONE_COLOR[tone]} />
+        <ArcGauge className="w-full" value={percent} centerText={`${percent.toFixed(0)}%`} label={total ? `of ${total}` : 'used'} icon={icon} zones={loadZones(warn, bad)} />
       </div>
       <div className="flex flex-col gap-2.5">
         {row('Used', used, percent, TONE_COLOR[tone])}
@@ -120,3 +120,34 @@ export const timeLabel = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit'
 /** A status word as a tone: good words green, failing ones red, anything else orange. */
 export const wordTone = (s: string): Tone =>
   /^(normal|healthy|good|pass(ed)?|online|ok|running|active|idle|connected|on)\b/i.test(s.trim()) ? 'success' : /(fail|error|crit|offline|degrad|bad|disconnected)/i.test(s) ? 'danger' : 'warning';
+
+/** A row with an icon, a label and a HeroUI switch (Wi-Fi radios, AdGuard policies). */
+export function ToggleRow({ icon, label, sub, on, onChange, disabled }: { icon: IconSvgElement; label: string; sub?: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 py-2">
+      <span className={cn('grid size-9 shrink-0 place-items-center rounded-full', on ? 'bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]' : 'pro-soft text-muted')}>
+        <HugeiconsIcon icon={icon} size={17} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] font-medium">{label}</span>
+        {sub ? <span className="block truncate text-[12px] text-muted">{sub}</span> : null}
+      </span>
+      <Switch size="sm" isSelected={on} isDisabled={disabled} onChange={onChange} aria-label={label}>
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+        </Switch.Content>
+      </Switch>
+    </div>
+  );
+}
+
+/** A percentage gauge (Live load dial) filling its column; zones default to load zones at warn / bad. */
+export function UsageGauge({ value, label, icon, warn = 60, bad = 85, text, zones }: { value: number; label: string; icon: IconSvgElement; warn?: number; bad?: number; text?: string; zones?: readonly GaugeZone[] }) {
+  return (
+    <div className="@container w-full min-w-0">
+      <ArcGauge className="w-full" value={value} centerText={text ?? `${value.toFixed(0)}%`} label={label} icon={icon} zones={zones ?? loadZones(warn, bad)} />
+    </div>
+  );
+}

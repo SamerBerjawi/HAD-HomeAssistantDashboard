@@ -166,11 +166,11 @@ export function ProCompactHeader({ page, meta, visible, onOpenNotifications }: P
         aria-hidden={!visible}
         inert={!visible}
         className={cn(
-          'absolute inset-x-0 top-0 bg-background px-4 pb-2 pt-[max(8px,env(safe-area-inset-top))] shadow-[0_1px_0_rgba(0,0,0,0.06)] transition-[opacity,transform] duration-200 md:px-8 dark:shadow-[0_1px_0_rgba(255,255,255,0.06)]',
+          'absolute inset-x-0 top-0 bg-background px-4 pb-2 pt-[max(8px,env(safe-area-inset-top))] shadow-[0_1px_0_rgba(0,0,0,0.06)] transition-[opacity,transform] duration-200 dark:shadow-[0_1px_0_rgba(255,255,255,0.06)]',
           visible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
         )}
       >
-        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
+        <div className="mx-auto flex w-full max-w-[calc((100%+64rem)/2)] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="pro-soft grid size-8 shrink-0 place-items-center rounded-xl">
               <HugeiconsIcon icon={info.icon} size={18} />

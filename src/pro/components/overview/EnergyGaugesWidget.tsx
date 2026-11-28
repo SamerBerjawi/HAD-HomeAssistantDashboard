@@ -10,7 +10,10 @@ import {
 } from '@hugeicons/core-free-icons';
 import type { ProOverviewEnergyModel } from '../../lib/overviewEnergy';
 import type { ProWidgetSize } from '../../lib/overviewWidgets';
-import { ArcGauge, GridBalanceBar } from '../../ui/bklit/GaugeChart';
+import { ArcGauge, GridBalanceBar, solidZone } from '../../ui/bklit/GaugeChart';
+
+/** Self-sufficiency: solar colour under half, green from half (a share, not a load). */
+const AUTARKY_ZONES = [{ from: 0, to: 50, color: 'var(--energy-solar)' }, { from: 50, to: 100, color: 'var(--success)' }];
 
 export function EnergyGaugesWidgetBody({
   model,
@@ -48,7 +51,7 @@ export function EnergyGaugesWidgetBody({
             centerText={`${model.periodAutarkyPct}%`}
             label="Self-sufficiency"
             icon={Sun01Icon}
-            accentColor="var(--energy-solar)"
+            zones={AUTARKY_ZONES}
             compact
           />
         </div>
@@ -68,7 +71,7 @@ export function EnergyGaugesWidgetBody({
             centerText={`${model.selfConsumptionPct}%`}
             label="Solar self-use"
             icon={SolarPanel01Icon}
-            accentColor="var(--success)"
+            zones={solidZone('var(--success)')}
             compact={size === '2x'}
           />
           <ArcGauge
@@ -77,7 +80,7 @@ export function EnergyGaugesWidgetBody({
             centerText={`${model.periodAutarkyPct}%`}
             label="Self-sufficiency"
             icon={Sun01Icon}
-            accentColor={model.periodAutarkyPct >= 50 ? 'var(--success)' : 'var(--energy-solar)'}
+            zones={AUTARKY_ZONES}
             compact={size === '2x'}
           />
           <ArcGauge
@@ -86,7 +89,7 @@ export function EnergyGaugesWidgetBody({
             centerText={`${model.solarForecastKwh !== null ? model.solarForecastPct : model.distribution.lowCarbonPct}%`}
             label={model.solarForecastKwh !== null ? 'Solar forecast goal' : 'Clean solar share'}
             icon={Leaf01Icon}
-            accentColor="var(--success)"
+            zones={solidZone('var(--success)')}
             compact={size === '2x'}
           />
         </div>

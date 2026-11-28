@@ -28,6 +28,15 @@ describe('readNas', () => {
     expect(m.powerMode).toBeNull();
     expect(m.buttons.reboot).toBeUndefined();
   });
+  it('reads a bay split across the dxp_ and ugreen_nas_ prefixes', () => {
+    const m = readNas({
+      'sensor.dxp_pool_1_disk_1_utilization': { state: '5' },
+      'sensor.ugreen_nas_pool_1_disk_1_model': { state: 'ST4000VN006' },
+      'sensor.ugreen_nas_pool_1_disk_1_temperature': { state: '35' },
+      'sensor.ugreen_nas_pool_1_disk_1_slot': { state: 'ata1' }
+    })!;
+    expect(m.disks.map((d) => [d.bay, d.model, d.utilization, d.temperature, d.slot])).toEqual([[1, 'ST4000VN006', 5, 35, 'ata1']]);
+  });
 });
 
 describe('nasHistoryPoints', () => {

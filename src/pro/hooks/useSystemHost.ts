@@ -4,10 +4,12 @@
  * is not there instead of showing the classic hook's stand-in numbers (owner, 2026-11-28: real
  * data only; invented history stays in demo mode).
  */
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useSystemMetrics } from '@/hooks/useSystemMetrics';
+import { haWebSocketService } from '@/services/haWebSocket';
+import { HOST_HISTORY_IDS, hostHistory, type HostHistory } from '../lib/system/host';
 
 /** Sensor ids per metric, as `useSystemMetrics` reads them (first, then its fallback). */
 export const HOST_SENSORS = {
@@ -38,5 +40,46 @@ export function useSystemHost() {
   const any = Object.values(has).some(Boolean);
   const offline = connection === 'disconnected';
   const waiting = !any && (loading || (!offline && !registry?.length));
-  return { ...sys, has, loading: waiting, notSetUp: !any && !waiting && !offline, offline };
+
+  // Live history read here (the classic reader misses the compact states; see lib/system/host.ts).
+  const hours = sys.timeRange === '1h' ? 1 : sys.timeRange === '6h' ? 6 : 24;
+  const live = sys.isLiveMode && any;
+  const netUnit = sys.metrics.networkInUnit;
+  // Only ids that exist: one invalid id (the classic list's `disk_usage_`) makes Home Assistant reject the whole request.
+  const idKey = Object.values(HOST_HISTORY_IDS)
+    .flat()
+    .filter((id) => states[id])
+    .join(',');
+  const [hist, setHist] = useState<HostHistory>({ points: [], net: null });
+  const [busy, setBusy] = useState(false);
+  const refreshHistory = useCallback(async () => {
+    if (!live || !idKey) return;
+    setBusy(true);
+    const end = Date.now();
+    const start = end - hours * 3600_000;
+    const res = await haWebSocketService
+      .sendRequest<Record<string, { s?: string; lu?: number }[]>>('history/history_during_period', {
+        start_time: new Date(start).toISOString(),
+        entity_ids: idKey.split(','),
+        minimal_response: true,
+        no_attributes: true,
+        significant_changes_only: false
+      })
+      .catch((e: unknown) => {
+        console.warn('[System] Host history failed', e);
+        return null;
+      });
+    setHist(res ? hostHistory(res, start, end, hours * 12, { net: netUnit }) : { points: [], net: null });
+    setBusy(false);
+  }, [live, idKey, hours, netUnit]);
+  useEffect(() => {
+    void refreshHistory();
+  }, [refreshHistory]);
+
+  const metrics = useMemo(
+    () => (live && hist.net ? { ...sys.metrics, networkInRate: hist.net.inNow ?? 0, networkOutRate: hist.net.outNow ?? 0, networkInUnit: hist.net.unit, networkOutUnit: hist.net.unit } : sys.metrics),
+    [live, hist.net, sys.metrics]
+  );
+  const history = live ? { historyData: hist.points, isLoadingHistory: busy, refreshHistory } : {};
+  return { ...sys, metrics, ...history, has, loading: waiting, notSetUp: !any && !waiting && !offline, offline };
 }

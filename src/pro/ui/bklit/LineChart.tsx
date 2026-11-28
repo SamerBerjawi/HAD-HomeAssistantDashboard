@@ -27,7 +27,8 @@ export function LineChart({
   height = 168,
   formatValue = (v) => v.toFixed(1),
   ariaLabel,
-  className
+  className,
+  fit = false
 }: {
   data: LineDatum[];
   series: LineSeries[];
@@ -35,6 +36,8 @@ export function LineChart({
   formatValue?: (v: number) => string;
   ariaLabel: string;
   className?: string;
+  /** Fit the axis to the data (as Home Assistant's charts do) instead of starting at 0. */
+  fit?: boolean;
 }) {
   const { ref, nodeRef, width: measured } = useMeasuredWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
@@ -45,7 +48,9 @@ export function LineChart({
   const drawn = useMemo(() => {
     const all = data.flatMap((d) => series.map((s) => d.values[s.key])).filter((v): v is number => v != null && Number.isFinite(v));
     if (!all.length) return null;
-    const ticks = niceTicks(Math.min(0, ...all), Math.max(...all), 3);
+    const min = Math.min(...all);
+    const max = Math.max(...all);
+    const ticks = niceTicks(fit && max > min ? Math.max(min >= 0 ? 0 : -Infinity, min - (max - min) * 0.1) : Math.min(0, min), max, 3);
     const lo = ticks[0];
     const hi = ticks[ticks.length - 1];
     const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
@@ -61,7 +66,7 @@ export function LineChart({
     });
     const xTicks = evenlySpacedIndices(data.length, Math.max(2, Math.min(5, Math.floor(iw / 72)))).map((i) => ({ i, x: x(i), label: data[i].label }));
     return { ticks, step, x, y, paths, xTicks };
-  }, [data, series, iw, ih]);
+  }, [data, series, iw, ih, fit]);
 
   if (!drawn) return null;
   const pick = (e: PointerEvent<HTMLDivElement>) => {

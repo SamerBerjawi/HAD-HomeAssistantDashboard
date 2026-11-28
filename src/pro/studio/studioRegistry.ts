@@ -4,9 +4,9 @@
  * StudioHub and StudioNavBar render directly from this list.
  */
 import type { IconSvgElement } from '@hugeicons/react';
-import { FlashIcon, GridViewIcon, Home01Icon, PaintBoardIcon, Shield01Icon, Car01Icon, MusicNote01Icon, RoboticIcon } from '@hugeicons/core-free-icons';
+import { FlashIcon, GridViewIcon, Home01Icon, PaintBoardIcon, Shield01Icon, Car01Icon, MusicNote01Icon, RoboticIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 
-export type StudioId = 'widgets' | 'areas' | 'rooms' | 'security' | 'energy' | 'mobility' | 'vehicles' | 'media' | 'vacuums';
+export type StudioId = 'widgets' | 'areas' | 'rooms' | 'security' | 'energy' | 'mobility' | 'vehicles' | 'media' | 'vacuums' | 'system';
 
 export interface StudioEntry {
   id: StudioId;
@@ -15,7 +15,7 @@ export interface StudioEntry {
   subtitle: string;
   query: string;
   icon: IconSvgElement;
-  pageAccent: 'overview' | 'rooms' | 'energy' | 'security' | 'media' | 'mobility' | 'vacuums';
+  pageAccent: 'overview' | 'rooms' | 'energy' | 'security' | 'media' | 'mobility' | 'vacuums' | 'system';
   status: 'Shipped' | 'In review' | 'Redesigning';
   statusTone: 'success' | 'accent' | 'warning';
   highlights: string[];
@@ -129,6 +129,18 @@ export const STUDIOS: readonly StudioEntry[] = [
     status: 'In review',
     statusTone: 'accent',
     highlights: ['Started 2026-11-28', 'Batch 1: Robot · Batch 2: Stick']
+  },
+  {
+    id: 'system',
+    title: 'System & Network Studio',
+    shortTitle: 'System',
+    subtitle: 'The System and Network pages with everything classic shows: host, NAS, router, AdGuard and speed test, section by section, three full-width concepts each.',
+    query: 'system',
+    icon: ServerStack01Icon,
+    pageAccent: 'system',
+    status: 'In review',
+    statusTone: 'accent',
+    highlights: ['Started 2026-11-28', 'Batch 1: NAS storage']
   }
 ];
 

@@ -5,97 +5,22 @@
  * page states, as Mobility's and Vacuums'.
  */
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Button, Skeleton, ToggleButton, ToggleButtonGroup } from '@heroui/react';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { Alert02Icon, CpuIcon, DatabaseIcon, Link04Icon, RefreshIcon, Refresh01Icon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { CpuIcon, DatabaseIcon, RefreshIcon } from '@hugeicons/core-free-icons';
 import type { HistoryTimeRange } from '@/hooks/useSystemMetrics';
-import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useProPageHeader } from '../components/pageHeaderContext';
 import { useSystemHost } from '../hooks/useSystemHost';
 import { useNasHome } from '../hooks/useNasHome';
 import { SmoothTab } from '../ui/kokonutui/SmoothTab';
 import HostTab from './system/HostTab';
+import { NotSetUp, PageLoading, Unreachable, WindowToggle } from './system/pageStates';
 import NasTab from './system/NasTab';
 
-const WINDOWS = ['1h', '6h', '24h'] as const;
-
-export function PageLoading() {
-  return (
-    <div aria-busy="true" aria-label="Loading" className="flex flex-col gap-4">
-      <Skeleton className="h-11 w-72 rounded-full" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-[88px] rounded-[20px]" />
-        ))}
-      </div>
-      <Skeleton className="h-[260px] rounded-[26px]" />
-    </div>
-  );
-}
-
-export function NotSetUp({ haUrl, title, body }: { haUrl?: string | null; title: string; body: string }) {
-  return (
-    <section aria-label={title} className="pro-surface flex flex-col items-center gap-4 rounded-[32px] px-6 py-14 text-center">
-      <span className="pro-soft grid size-16 place-items-center rounded-[22px]">
-        <HugeiconsIcon icon={ServerStack01Icon} size={30} />
-      </span>
-      <div className="max-w-md">
-        <h2 className="text-[26px] font-light tracking-tight">{title}</h2>
-        <p className="mt-2 text-[15px] text-muted">{body}</p>
-      </div>
-      {haUrl ? (
-        <Button variant="secondary" className="gap-1.5 rounded-full" onPress={() => window.open(`${haUrl.replace(/\/$/, '')}/config/integrations/dashboard`, '_blank', 'noopener,noreferrer')}>
-          <HugeiconsIcon icon={Link04Icon} size={16} />
-          Add an integration in Home Assistant
-        </Button>
-      ) : null}
-    </section>
-  );
-}
-
-export function Unreachable({ children }: { children?: React.ReactNode }) {
-  const retry = () => {
-    const url = haWebSocketService.getCurrentUrl();
-    const token = haWebSocketService.getCurrentToken();
-    if (url && token) haWebSocketService.connect(url, token, true);
-  };
-  return (
-    <div className="flex flex-col gap-4">
-      <Alert status="danger" className="items-center rounded-[22px]">
-        <Alert.Indicator>
-          <HugeiconsIcon icon={Alert02Icon} size={18} />
-        </Alert.Indicator>
-        <Alert.Content>
-          <Alert.Title>Can’t reach Home Assistant</Alert.Title>
-          <Alert.Description>Showing what was last reported. The controls are paused until it’s back.</Alert.Description>
-        </Alert.Content>
-        <Button size="sm" variant="danger" className="shrink-0 gap-1.5 rounded-full" onPress={retry}>
-          <HugeiconsIcon icon={Refresh01Icon} size={15} />
-          Retry
-        </Button>
-      </Alert>
-      {children ? (
-        <div aria-disabled="true" inert className="pointer-events-none opacity-55 grayscale-[35%]">
-          {children}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** The telemetry window toggle, shared by the System and Network pages. */
-export function WindowToggle({ value, onChange }: { value: HistoryTimeRange; onChange: (v: HistoryTimeRange) => void }) {
-  return (
-    <ToggleButtonGroup aria-label="Telemetry window" size="sm" selectionMode="single" disallowEmptySelection selectedKeys={new Set([value])} onSelectionChange={(k) => onChange([...k][0] as HistoryTimeRange)}>
-      {WINDOWS.map((w) => (
-        <ToggleButton key={w} id={w} className="px-3 text-[13px]">
-          {w.replace('h', ' h')}
-        </ToggleButton>
-      ))}
-    </ToggleButtonGroup>
-  );
-}
+const WINDOWS = [
+  { id: '1h', label: '1 h' },
+  { id: '6h', label: '6 h' },
+  { id: '24h', label: '24 h' }
+] as const;
 
 export default function ProSystem() {
   const host = useSystemHost();
@@ -130,7 +55,7 @@ export default function ProSystem() {
       <div className="flex flex-wrap items-center gap-3">
         {items.length > 1 ? <SmoothTab items={items} value={tab} onChange={(id) => setPicked(id as 'host' | 'nas')} label="System sections" mobileIconOnlyInactive className="min-w-0" /> : null}
         <div className="ml-auto">
-          <WindowToggle value={range} onChange={setRange} />
+          <WindowToggle options={WINDOWS} value={range} onChange={(v) => setRange(v as HistoryTimeRange)} />
         </div>
       </div>
       {body}

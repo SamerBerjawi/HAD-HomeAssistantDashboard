@@ -29,14 +29,15 @@ export default function ProShell({ page, darkMode, onNavigate, onToggleTheme, on
     <div className={cn('pro absolute inset-0 flex', darkMode && 'dark')} data-page={page}>
       <ProSidebar page={page} darkMode={darkMode} onNavigate={onNavigate} onToggleTheme={onToggleTheme} />
 
-      <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto px-4 md:px-8 pb-28 md:pb-10">
+      <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto px-4 pb-28 md:pb-10">
         {!meta.hideHeader ? (
           <ProCompactHeader page={page} meta={meta} visible={compact} onOpenNotifications={onOpenNotifications} />
         ) : null}
         {/* Top padding lives here, not on <main>: padding on the scroller would offset the sticky bar. */}
         <div
           className={cn(
-            'mx-auto w-full max-w-5xl flex flex-col',
+            // Owner, 2026-11-28: half the side margins on desktop (64rem was too narrow), never full width.
+            'mx-auto w-full max-w-[calc((100%+64rem)/2)] flex flex-col',
             meta.hideHeader
               ? 'gap-3 pt-[max(12px,env(safe-area-inset-top))] md:pt-[max(20px,env(safe-area-inset-top))]'
               : 'gap-6 pt-[max(24px,env(safe-area-inset-top))]'

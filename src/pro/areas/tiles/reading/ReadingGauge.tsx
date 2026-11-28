@@ -5,44 +5,14 @@
  */
 import { HugeiconsIcon } from '@hugeicons/react';
 import { cn } from '@/lib/utils';
-import { arcPath } from '../../gestures';
+import { BandDial } from '../../../ui/BandDial';
 import { TileFrame, TileName, TileState } from '../../tileKit';
 import type { ReadingTileModel, TileProps } from '../../tileTypes';
-import { LEVEL_HUE, readingIcon, readingOf, ReadingValue, type Reading } from '../climate/climateParts';
+import { readingIcon, readingOf, ReadingValue, type Reading } from '../climate/climateParts';
 
+/** The shared standard dial, on this reading's scale and comfort band. */
 function Dial({ r, info, px, labels, fluid }: { r: ReadingTileModel; info: Reading; px: number; labels?: boolean; fluid?: boolean }) {
-  const stroke = Math.max(4, Math.round(px * 0.075));
-  const rad = px / 2 - stroke / 2 - 1;
-  const cx = px / 2;
-  const cy = px / 2;
-  const [lo, hi] = info.scale;
-  const ang = (v: number) => 180 + Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 180;
-  const val = r.available ? r.value : null;
-  const a = val === null ? null : (ang(val) * Math.PI) / 180;
-  const needle = rad - stroke * 1.4;
-  const h = px / 2 + stroke / 2 + 2;
-  return (
-    <svg aria-hidden viewBox={`0 0 ${px} ${h + (labels ? 14 : 0)}`} width={fluid ? '100%' : px} height={fluid ? undefined : h + (labels ? 14 : 0)} className="block shrink-0 overflow-visible">
-      <path d={arcPath(cx, cy, rad, 180, 360)} fill="none" stroke="currentColor" strokeOpacity={0.1} strokeWidth={stroke} strokeLinecap="round" />
-      {info.band ? <path d={arcPath(cx, cy, rad, ang(Math.max(lo, info.band[0])), ang(Math.min(hi, info.band[1])))} fill="none" stroke={LEVEL_HUE.good} strokeOpacity={0.55} strokeWidth={stroke} strokeLinecap="round" /> : null}
-      {a !== null ? (
-        <g className="transition-transform duration-500">
-          <line x1={cx + rad * 0.5 * Math.cos(a)} y1={cy + rad * 0.5 * Math.sin(a)} x2={cx + needle * Math.cos(a)} y2={cy + needle * Math.sin(a)} stroke={info.hue} strokeWidth={Math.max(2, stroke * 0.45)} strokeLinecap="round" />
-          <circle cx={cx + rad * Math.cos(a)} cy={cy + rad * Math.sin(a)} r={stroke * 0.7} fill="white" stroke={info.hue} strokeWidth={Math.max(2, stroke * 0.4)} />
-        </g>
-      ) : null}
-      {labels ? (
-        <>
-          <text x={stroke / 2} y={h + 10} fontSize={10} fill="currentColor" fillOpacity={0.5} textAnchor="start">
-            {lo}
-          </text>
-          <text x={px - stroke / 2} y={h + 10} fontSize={10} fill="currentColor" fillOpacity={0.5} textAnchor="end">
-            {hi}
-          </text>
-        </>
-      ) : null}
-    </svg>
-  );
+  return <BandDial value={r.available ? r.value : null} scale={info.scale} band={info.band} hue={info.hue} px={px} labels={labels} fluid={fluid} />;
 }
 
 export default function ReadingGauge({ e: r, size }: TileProps<ReadingTileModel>) {

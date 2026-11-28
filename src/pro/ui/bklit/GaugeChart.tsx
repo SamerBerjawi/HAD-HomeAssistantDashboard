@@ -1,12 +1,39 @@
 /**
- * Pro-UI GaugeChart & GridBalanceBar: official `@bklit/gauge-chart` (`Gauge`)
- * skinned onto HeroUI semantic tokens and flat borderless `.pro-surface` placement
- * (no nested card wrappers).
+ * Pro-UI GaugeChart & GridBalanceBar. Every arc gauge is the standard Pro dial (`BandDial`, the
+ * Areas Reading "Gauge", owner 2026-11-28): a half-dial with the good range in green and a needle
+ * at the value in the colour of the zone it is in; the value under it and the label below in that
+ * colour. Zones are on 0–100; the good range is the zone(s) coloured `GOOD`.
  */
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { PlugSocketIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
-import { Gauge } from './gauge/gauge';
+import { BandDial } from '../BandDial';
+
+export interface GaugeZone {
+  from: number;
+  to: number;
+  color: string;
+}
+const GOOD = 'var(--success)';
+
+/** Load zones on 0–100: good to `warn`, orange to `bad`, red beyond. */
+export function loadZones(warn = 60, bad = 85): GaugeZone[] {
+  return [
+    { from: 0, to: warn, color: GOOD },
+    { from: warn, to: bad, color: 'var(--warning)' },
+    { from: bad, to: 100, color: 'var(--danger)' }
+  ];
+}
+/** The same, for values where higher is better (a speed against the plan): red low, good high. */
+export function goodZones(bad = 50, warn = 80): GaugeZone[] {
+  return [
+    { from: 0, to: bad, color: 'var(--danger)' },
+    { from: bad, to: warn, color: 'var(--warning)' },
+    { from: warn, to: 100, color: GOOD }
+  ];
+}
+/** One colour, no good range, for gauges that measure a share, not a load. */
+export const solidZone = (color: string): GaugeZone[] => [{ from: 0, to: 100, color }];
 
 interface ArcGaugeProps {
   mode?: 'percent' | 'bipolar';
@@ -15,138 +42,69 @@ interface ArcGaugeProps {
   centerText: string;
   label: string;
   icon: IconSvgElement;
-  accentColor?: string;
+  /** Zones on 0–100 (percent mode). Default: load zones 60 / 85. */
+  zones?: readonly GaugeZone[];
   compact?: boolean;
   className?: string;
 }
 
-const BIPOLAR_ZONES = [
+const BIPOLAR_ZONES: GaugeZone[] = [
   { from: 0, to: 50, color: 'var(--energy-export)' },
   { from: 50, to: 100, color: 'var(--accent)' }
-] as const;
+];
 
-export function ArcGauge({
-  mode = 'percent',
-  value,
-  centerText,
-  label,
-  icon,
-  accentColor = 'var(--success)',
-  compact = false,
-  className
-}: ArcGaugeProps) {
-  const clampedPct = Math.max(0, Math.min(100, value));
-  const clampedRatio = Math.max(-1, Math.min(1, value));
-  const bipolarValue = (clampedRatio + 1) * 50;
+/** The colour of the zone a value sits in. */
+const zoneColor = (zones: readonly GaugeZone[], v: number) => (zones.find((z) => v >= z.from && v <= z.to) ?? zones[zones.length - 1]).color;
+/** The good range: the span of the zones coloured GOOD. */
+function goodBand(zones: readonly GaugeZone[]): [number, number] | null {
+  const good = zones.filter((z) => z.color === GOOD);
+  return good.length && good.length < zones.length ? [Math.min(...good.map((z) => z.from)), Math.max(...good.map((z) => z.to))] : null;
+}
 
+export function ArcGauge({ mode = 'percent', value, centerText, label, icon, zones, compact = false, className }: ArcGaugeProps) {
+  const bipolar = mode === 'bipolar';
+  const dial = bipolar ? (Math.max(-1, Math.min(1, value)) + 1) * 50 : Math.max(0, Math.min(100, value));
+  const z = bipolar ? BIPOLAR_ZONES : (zones ?? loadZones());
+  const hue = zoneColor(z, dial);
   const kwhMatch = /^(.*?\d)\s*(kWh|MWh|Wh)$/i.exec(centerText.trim());
 
   return (
-    <div
-      role="img"
-      aria-label={`${label}: ${centerText}`}
-      className={cn(
-        'flex min-w-0 flex-col items-center justify-between gap-1 py-1 text-center',
-        className
-      )}
-    >
-      <div
-        className={cn(
-          'relative flex w-full flex-col items-center',
-          compact ? 'max-w-[144px]' : 'max-w-[172px]'
-        )}
-      >
-        {mode === 'bipolar' ? (
-          <Gauge
-            orientation="arc"
-            value={bipolarValue}
-            startAngle={180}
-            endAngle={360}
-            arcStyle="solid"
-            arcThickness={0.09}
-            arcCenterYRatio={0.86}
-            aspectClassName="aspect-[2.05/1]"
-            zones={BIPOLAR_ZONES}
-            zoneDisplay="track"
-            needle={{
-              variant: 'polygon',
-              color: 'var(--foreground)',
-              width: 5,
-              length: 0.3,
-              tip: 'outer'
-            }}
-            ruler={{
-              position: 'inside',
-              ticks: 16,
-              majorEvery: 8,
-              majorLength: 0.032,
-              minorLength: 0.016,
-              gap: 0.02
-            }}
-            minWidth={0}
-          />
-        ) : (
-          <Gauge
-            orientation="arc"
-            value={clampedPct}
-            startAngle={180}
-            endAngle={360}
-            arcStyle="solid"
-            arcThickness={0.09}
-            arcCenterYRatio={0.86}
-            aspectClassName="aspect-[2.05/1]"
-            activeFill={accentColor}
-            inactiveFill="var(--default)"
-            inactiveFillOpacity={0.85}
-            ruler={{
-              position: 'inside',
-              ticks: 16,
-              majorEvery: 4,
-              majorLength: 0.032,
-              minorLength: 0.016,
-              gap: 0.02
-            }}
-            minWidth={0}
-          />
-        )}
-
-        <div className="pointer-events-none absolute inset-x-0 bottom-1 flex flex-col items-center justify-end">
-          {kwhMatch ? (
-            <>
-              <span
-                className={cn(
-                  'font-mono font-bold tracking-tight text-foreground tabular-nums leading-none',
-                  compact ? 'text-xs @[140px]:text-sm' : 'text-sm @[150px]:text-base'
-                )}
-              >
-                {kwhMatch[1]}
-              </span>
-              <span className="mt-0.5 font-mono text-[9px] font-medium leading-none text-muted">
-                {kwhMatch[2]}
-              </span>
-            </>
-          ) : (
-            <span
-              className={cn(
-                'font-mono font-bold tracking-tight text-foreground tabular-nums leading-none',
-                compact ? 'text-xs @[140px]:text-sm' : 'text-sm @[150px]:text-base'
-              )}
-            >
-              {centerText}
-            </span>
-          )}
-        </div>
+    <div role="img" aria-label={`${label}: ${centerText}`} className={cn('flex min-w-0 flex-col items-center text-center', className)}>
+      <div className={cn('flex w-full flex-col items-center', compact ? 'max-w-[150px]' : 'max-w-[200px]')}>
+        <BandDial value={dial} band={bipolar ? null : goodBand(z)} hue={hue} px={120} fluid />
+        <span className={cn('-mt-[18%] font-semibold tracking-tight text-foreground tabular-nums leading-none', compact ? 'text-[18px]' : 'text-[24px]')}>
+          {kwhMatch ? kwhMatch[1] : centerText}
+          {kwhMatch ? <span className="ml-0.5 text-[11px] font-medium text-muted">{kwhMatch[2]}</span> : null}
+        </span>
+        <span className="mt-1.5 inline-flex max-w-full items-center justify-center gap-1 text-[12px] leading-tight font-semibold" style={{ color: hue }}>
+          <HugeiconsIcon icon={icon} size={13} className="shrink-0" />
+          <span className="truncate">{label}</span>
+        </span>
       </div>
+    </div>
+  );
+}
 
-      <span className="inline-flex max-w-full items-center justify-center gap-1 text-[11px] leading-tight font-medium text-muted">
-        <HugeiconsIcon
-          icon={icon}
-          size={12}
-          className="shrink-0"
-          style={{ color: mode === 'bipolar' ? 'var(--accent)' : accentColor }}
-        />
-        <span className="truncate">{label}</span>
-      </span>
+/** The recipe's card: title with a note on the right, the dial, then now / average / peak. */
+export function GaugeCard({ title, icon, meta, stats, className, children }: { title: string; icon: IconSvgElement; meta?: React.ReactNode; stats: { label: string; value: string }[]; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn('pro-surface flex w-full min-w-0 flex-col gap-3 rounded-[26px] p-4 sm:p-5', className)}>
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+          <HugeiconsIcon icon={icon} size={16} className="shrink-0 self-center opacity-70" />
+          {title}
+        </span>
+        {meta ? <span className="shrink-0 text-xs text-muted">{meta}</span> : null}
+      </div>
+      <div className="@container mx-auto w-full max-w-[280px]">{children}</div>
+      <dl className="grid grid-cols-3 gap-2 border-t border-[color-mix(in_oklab,var(--foreground)_8%,transparent)] pt-3">
+        {stats.map((s) => (
+          <div key={s.label} className="flex min-w-0 flex-col gap-0.5">
+            <dt className="truncate text-xs text-muted">{s.label}</dt>
+            <dd className="text-sm font-medium tabular-nums">{s.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
