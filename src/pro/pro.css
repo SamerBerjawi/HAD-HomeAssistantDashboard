@@ -1218,6 +1218,7 @@
 .pro[data-page='vacuums'] { --pro-h: 200; --pro-c: 0.12; }
 .pro[data-page='system'] { --pro-h: 235; --pro-c: 0.14; }
 .pro[data-page='network'] { --pro-h: 285; --pro-c: 0.14; }
+.pro[data-page='health'] { --pro-h: 15; --pro-c: 0.17; }
 /* Owner, 2026-11-28: the accent tint looks wrong as a card background on System and Network; their
  * soft tiles are neutral (the accent stays on controls and charts). */
 .pro:is([data-page='system'], [data-page='network']) .pro-soft {

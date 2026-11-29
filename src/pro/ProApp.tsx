@@ -20,6 +20,7 @@ import ProEnergy from './pages/ProEnergy';
 import ProVacuums from './pages/ProVacuums';
 import ProSystem from './pages/ProSystem';
 import ProNetwork from './pages/ProNetwork';
+import ProHealth from './pages/ProHealth';
 import ProToaster from './components/toasts/ProToaster';
 
 // Design Studio Hub + per-page studios (dev builds only, never bundled in production).
@@ -34,6 +35,7 @@ const VehicleTilesStudio = import.meta.env.DEV ? lazy(() => import('./pages/mobi
 const MediaStudio = import.meta.env.DEV ? lazy(() => import('./pages/media/studio/MediaStudio')) : null;
 const VacuumTilesStudio = import.meta.env.DEV ? lazy(() => import('./pages/vacuums/studio/VacuumTilesStudio')) : null;
 const SystemStudio = import.meta.env.DEV ? lazy(() => import('./pages/system/studio/SystemStudio')) : null;
+const HealthStudio = import.meta.env.DEV ? lazy(() => import('./pages/health/studio/HealthStudio')) : null;
 
 const ProSignIn = lazy(() => import('./components/ProSignIn'));
 const ProSettings = lazy(() => import('./pages/ProSettings'));
@@ -106,6 +108,13 @@ export default function ProApp() {
         return (
           <Suspense fallback={null}>
             <VehicleTilesStudio />
+          </Suspense>
+        );
+      }
+      if (studioId === 'health' && HealthStudio) {
+        return (
+          <Suspense fallback={null}>
+            <HealthStudio />
           </Suspense>
         );
       }
@@ -206,6 +215,8 @@ export default function ProApp() {
           <ProSystem />
         ) : activeTab === 'network' ? (
           <ProNetwork />
+        ) : activeTab === 'health' ? (
+          <ProHealth />
         ) : activeTab === 'settings' ? (
           <Suspense fallback={null}>
             <ProSettings />

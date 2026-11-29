@@ -4,9 +4,9 @@
  * StudioHub and StudioNavBar render directly from this list.
  */
 import type { IconSvgElement } from '@hugeicons/react';
-import { FlashIcon, GridViewIcon, Home01Icon, PaintBoardIcon, Shield01Icon, Car01Icon, MusicNote01Icon, RoboticIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
+import { FavouriteIcon, FlashIcon, GridViewIcon, Home01Icon, PaintBoardIcon, Shield01Icon, Car01Icon, MusicNote01Icon, RoboticIcon, ServerStack01Icon } from '@hugeicons/core-free-icons';
 
-export type StudioId = 'widgets' | 'areas' | 'rooms' | 'security' | 'energy' | 'mobility' | 'vehicles' | 'media' | 'vacuums' | 'system';
+export type StudioId = 'widgets' | 'areas' | 'rooms' | 'security' | 'energy' | 'mobility' | 'vehicles' | 'media' | 'vacuums' | 'system' | 'health';
 
 export interface StudioEntry {
   id: StudioId;
@@ -15,7 +15,7 @@ export interface StudioEntry {
   subtitle: string;
   query: string;
   icon: IconSvgElement;
-  pageAccent: 'overview' | 'rooms' | 'energy' | 'security' | 'media' | 'mobility' | 'vacuums' | 'system';
+  pageAccent: 'overview' | 'rooms' | 'energy' | 'security' | 'media' | 'mobility' | 'vacuums' | 'system' | 'health';
   status: 'Shipped' | 'In review' | 'Redesigning';
   statusTone: 'success' | 'accent' | 'warning';
   highlights: string[];
@@ -141,6 +141,18 @@ export const STUDIOS: readonly StudioEntry[] = [
     status: 'In review',
     statusTone: 'accent',
     highlights: ['Started 2026-11-28', 'Batch 1: NAS storage']
+  },
+  {
+    id: 'health',
+    title: 'Health Studio',
+    shortTitle: 'Health',
+    subtitle: 'The Health page on the iPhone’s sensors: a Today summary with HAD’s own scores, then Activity, Heart and Body, section by section.',
+    query: 'health',
+    icon: FavouriteIcon,
+    pageAccent: 'health',
+    status: 'In review',
+    statusTone: 'accent',
+    highlights: ['Started 2026-11-29', 'Batch 1: Today']
   }
 ];
 
