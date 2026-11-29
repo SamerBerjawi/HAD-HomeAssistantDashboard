@@ -1,6 +1,7 @@
 name: At Home Cards in Home Assistant
-# Smoke-tests every card inside a real HA (demo integration) on the current release and the beta.
-# A beta failure is reported but does not fail the run: it is the early warning for the next HA release.
+# Smoke-tests every card inside a real HA (demo integration) on the oldest release hacs.json declares,
+# the current release and the beta. A beta failure is reported but does not fail the run: it is the
+# early warning for the next HA release.
 on:
   pull_request:
     paths: ['src/pro/**', 'packages/lovelace-cards/**', 'tests/ha/**', 'vite.cards.config.ts', 'playwright.ha.config.ts', 'package-lock.json']
@@ -17,12 +18,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ha: [stable, beta]
+        ha: [minimum, stable, beta]
     continue-on-error: ${{ matrix.ha == 'beta' }}
-    env:
-      HA_VERSION: ${{ matrix.ha }}
     steps:
       - uses: actions/checkout@v4
+      - name: Pick the HA image
+        run: |
+          version='${{ matrix.ha }}'
+          if [ "$version" = minimum ]; then version=$(jq -r .homeassistant packages/lovelace-cards/hacs.json); fi
+          echo "HA_VERSION=$version" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

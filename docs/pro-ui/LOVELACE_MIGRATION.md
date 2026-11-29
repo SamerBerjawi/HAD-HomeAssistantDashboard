@@ -30,7 +30,7 @@ Every later card builds on these. Fixing them later means touching every card ag
 | 0.4 | **Done: photos through `image_upload`.** Room and vehicle photos upload with `hass.fetchWithAuth('/api/image/upload')` and are saved as `/api/image/serve/<id>/512x512`, the size HA uses for its own area and person pictures. HA serves that path without a token, so the card shows it directly. The data-URL path is gone. Photos saved as data URLs before this change keep working, but stay inside user data until the user picks a new photo. | Photos load on every device, and settings stay small enough for `frontend/set_user_data`. |
 | 0.5 | **Done: split bundle.** `inlineDynamicImports` is off, so sheets, the Room page, the presence map (Leaflet and MapLibre) and the demo data load only when opened; the release workflow publishes every chunk to `dist/`, where HACS installs all `.js` files. The cards have their own CSS entry (`packages/lovelace-cards/cards.css`) that scans only `src/pro`, the card package and `src/components/common` instead of all of `src/` (inline CSS 1,070 → 688 KB). What a dashboard parses at load went from 3.6 MB to 2.2 MB (583 → 377 KB Brotli). `npm run check:bundle:cards` guards it in CI (startup 420 KB, any chunk 90 KB). What is left at startup is React, react-aria, HeroUI and its styles, which every card needs. Next options, if a tablet test asks for it: lazy-load each card's widget code, and import only the HeroUI component styles we use (about 10 KB Brotli). | Every dashboard load parses less, including in the Companion app. |
 | 0.6 | **Done: smoke test in a real HA.** `tests/ha/` holds a test HA config (`demo` integration plus one scene) and `compose.yaml` (`HA_VERSION=stable` or `beta`). `npm run test:ha` onboards the instance, registers the card module, saves an `at-home-test` dashboard with every card, and checks: the dashboard has every card the bundle registers, each card renders without errors, each sheet opens and closes on Escape, and *All off* on the Lighting card really switches the demo lights. `.github/workflows/atc-ha-smoke.yml` runs it on PRs that touch the cards and weekly, on stable and beta (a beta failure warns but does not fail the run). Verified locally on HA 2026.2.3 in a Python venv: 27 passed. Not covered yet: dark mode, the visual editors, and the Companion app. | The cards use private HA elements (`ha-camera-stream`, hui internals). The beta run catches HA changes before users hit them. |
-| 0.7 | **Supported HA version.** Keep `hacs.json` `homeassistant` up to date and document the policy (current release and the previous one). | |
+| 0.7 | **Done: supported HA versions.** `packages/lovelace-cards/hacs.json` is the only copy; the release workflow publishes it to at-home-cards. Policy: the cards support the release named there (now 2026.11.0, the first with the Marketplace install the README describes) and every release after it, and CI smoke-tests that exact release next to stable and beta. Raise the minimum only when a card needs a newer HA feature, and never past the previous monthly release, so users always have one month to update. When it changes, update the install line in the at-home-cards README in the same release. | Users see the right minimum in HACS, and the version we claim is the version we test. |
 
 ## Phase 1: Finish the card catalog
 
@@ -113,6 +113,8 @@ Package the current HAD SPA plus server as an Ingress add-on for people who want
 
 ## Next three concrete steps
 
-1. 0.1 CI release pipeline.
-2. 0.7 supported HA version policy in `hacs.json`.
-3. Rooms strategy pilot: `custom:at-home` generates a Rooms view and one subview per area, replacing `RoomPageDialog`.
+Phase 0 is done (29 Nov 2026).
+
+1. Cut the first release with the new pipeline: add the `ATC_RELEASE_TOKEN` secret, push a `cards-v` tag, and install it through HACS on a test HA. Neither the release workflow nor a chunked HACS install has run yet.
+2. Rooms strategy pilot: `custom:at-home` generates a Rooms view and one subview per area, replacing `RoomPageDialog`.
+3. Phase 1: port the `alarm`, `locks`, `motion` and `safety` cards, which the Security page needs.
