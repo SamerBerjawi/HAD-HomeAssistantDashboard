@@ -25,6 +25,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build:cards
+      - run: npm run check:bundle:cards
       - uses: actions/checkout@v4
         with:
           repository: SamerBerjawi/at-home-cards
@@ -37,12 +38,14 @@ jobs:
           if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
             echo "::error::$version already exists in at-home-cards"; exit 1
           fi
-          cp ../build/at-home-cards/at-home-cards.js dist/at-home-cards.js
+          # The entry loads hashed chunks next to it; HACS installs every .js file in dist/.
+          rm -f dist/*.js
+          cp ../build/at-home-cards/*.js dist/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/at-home-cards.js
+          git add -A dist
           git commit --allow-empty -m "Release $version" -m "Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
           git tag "$version"
           git push origin HEAD "refs/tags/$version"
-          gh release create "$version" dist/at-home-cards.js -R SamerBerjawi/at-home-cards \
+          gh release create "$version" dist/*.js -R SamerBerjawi/at-home-cards \
             --title "$version" --notes "Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"

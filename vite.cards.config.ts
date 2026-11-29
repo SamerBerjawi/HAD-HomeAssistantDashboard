@@ -15,5 +15,5 @@ export default defineConfig({
   ]},
   define:{'process.env.NODE_ENV':'"production"'},
   publicDir:false,
-  build:{outDir:'build/at-home-cards',lib:{entry:resolve('packages/lovelace-cards/pro/cards.tsx'),formats:['es'],fileName:()=>'at-home-cards.js'},rollupOptions:{output:{inlineDynamicImports:true}},reportCompressedSize:false},
+  build:{outDir:'build/at-home-cards',lib:{entry:resolve('packages/lovelace-cards/pro/cards.tsx'),formats:['es'],fileName:()=>'at-home-cards.js'},reportCompressedSize:false},
 });

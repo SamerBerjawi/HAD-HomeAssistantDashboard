@@ -15,7 +15,7 @@ import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
 import {dashboardGraph} from './graph';
 import {resolveDesign, type WidgetDefinition} from '../../../src/pro/widgets/types';
 import {widgetEditor,grid,type Size} from '../widget-editor';
-import styles from '../../../src/pro/pro.css?inline';
+import styles from '../cards.css?inline';
 import fontUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?inline';
 import mapStyles from 'leaflet/dist/leaflet.css?inline';
 import {presenceWidget} from '../../../src/pro/widgets/presence';

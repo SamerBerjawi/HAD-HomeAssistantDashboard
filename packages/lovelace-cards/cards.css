@@ -1,0 +1,8 @@
+/* The cards' own entry for the pro styles: Tailwind scans only the code the cards bundle, not the whole HAD app (src/pro/pro.css scans all of src/). */
+@import "tailwindcss" source(none);
+@import "@heroui/styles";
+@import "../../src/pro/pro-styles.css";
+@source "../../src/pro";
+@source "../../src/components/common";
+@source "./";
+@custom-variant dark (&:is(.dark *));

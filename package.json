@@ -12,6 +12,7 @@
     "lint": "tsc --noEmit",
     "pwa:assets": "node scripts/generate-pwa-assets.cjs",
     "check:bundle": "node scripts/check-bundle-size.cjs",
+    "check:bundle:cards": "node scripts/check-bundle-size.cjs build/at-home-cards",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
