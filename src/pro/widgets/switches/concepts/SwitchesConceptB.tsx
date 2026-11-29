@@ -41,7 +41,7 @@ export default function SwitchesConceptB({ model: m, size, onOpenDetails }: Desi
   const actions = useControlActions(m);
   const anyOn = m.onCount > 0;
   const total = (
-    <p className="flex items-center gap-1.5 truncate">
+    <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
       <HugeiconsIcon icon={FlashIcon} size={16} className={anyOn ? 'text-[hsl(205_100%_70%)]' : 'text-white/40'} />
       <span className="text-2xl font-semibold tabular-nums" style={{ textShadow: anyOn ? `0 0 12px ${GLOW}` : undefined }}>
         {m.totalPowerWatts > 0 ? watts(m.totalPowerWatts) : `${m.onCount} on`}

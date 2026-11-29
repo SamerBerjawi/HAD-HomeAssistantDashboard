@@ -62,7 +62,7 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
       const tall = height >= 260;
       // A two-row Sections card can exceed 120px. Keep HAD's compact ruler
       // for the short Climate preset, including when a theme adds row spacing.
-      const compact = height < 120 || (domain === 'climate' && height < 150) || (size === '2x0.5' && !tall);
+      const compact = height < 120 || (domain === 'climate' && height < 140) || (size === '2x0.5' && !tall);
       setMeasuredSize(compact ? 'xs' : tall ? (wide ? 'l' : 't') : wide ? 'w' : 's');
     };
     measure();

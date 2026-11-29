@@ -113,7 +113,7 @@ export default function AreasCard({ model: m, size, onOpenDetails }: DesignedWid
   );
 
   return (
-    <WidgetSurface label="Areas" className={surface}>
+    <WidgetSurface label="Areas" className={cn('@container', surface)}>
       <DetailsButton title={area.name} onPress={details} />
       <div className="flex h-full min-h-0 flex-col gap-2 p-3.5">
         {size === 's' ? (
@@ -121,7 +121,8 @@ export default function AreasCard({ model: m, size, onOpenDetails }: DesignedWid
             <div className={cn('absolute top-2', details ? 'right-11' : 'right-2')}>
               <AreaMenu {...menu} iconOnly className={PILL} />
             </div>
-            <div className={details ? 'pr-20' : 'pr-8'}>{headline(false)}</div>
+            {/* Narrower than HAD's cell (HA Sections): the name drops below the corner buttons. */}
+            <div className={cn(details ? 'pr-20' : 'pr-8', '@max-[176px]:pr-0 @max-[176px]:pt-7')}>{headline(false)}</div>
             <div className="mt-auto">{lights}</div>
           </>
         ) : null}

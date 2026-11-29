@@ -166,10 +166,13 @@ export default function ThermoScale({ e: t, size, act }: TileProps<ClimateTileMo
         <div className="flex h-full flex-col p-3.5">
           <TileName className="line-clamp-1">{t.name}</TileName>
           <TileState>{on ? now : state}</TileState>
-          <div className="mt-auto flex items-center gap-1.5">
+          {/* Wraps the steppers under the reading when the tile is narrower than HAD's (HA Sections). */}
+          <div className="mt-auto flex flex-wrap items-center justify-end gap-1.5">
             <Big className="flex-1 text-[26px]" />
-            <StepButton t={t} act={act} dir={-1} size={28} />
-            <StepButton t={t} act={act} dir={1} size={28} />
+            <span className="flex gap-1.5">
+              <StepButton t={t} act={act} dir={-1} size={28} />
+              <StepButton t={t} act={act} dir={1} size={28} />
+            </span>
           </div>
           <Ruler t={t} act={act} className="mt-2" knob={16} />
         </div>

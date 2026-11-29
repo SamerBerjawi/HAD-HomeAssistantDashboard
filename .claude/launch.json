@@ -18,6 +18,14 @@
         "dev:pro"
       ],
       "port": 3000
+    },
+    {
+      "name": "atc-parity",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "build/atc-parity/serve.mjs"
+      ],
+      "port": 4180
     }
   ]
 }
