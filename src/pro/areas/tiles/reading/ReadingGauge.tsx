@@ -10,9 +10,9 @@ import { TileFrame, TileName, TileState } from '../../tileKit';
 import type { ReadingTileModel, TileProps } from '../../tileTypes';
 import { readingIcon, readingOf, ReadingValue, type Reading } from '../climate/climateParts';
 
-/** The shared standard dial, on this reading's scale and comfort band. */
+/** The shared standard dial, on this reading's scale, filled from its low to its high of the last 6 hours. */
 function Dial({ r, info, px, labels, fluid }: { r: ReadingTileModel; info: Reading; px: number; labels?: boolean; fluid?: boolean }) {
-  return <BandDial value={r.available ? r.value : null} scale={info.scale} band={info.band} hue={info.hue} px={px} labels={labels} fluid={fluid} />;
+  return <BandDial value={r.available ? r.value : null} scale={info.scale} range={info.lo !== null && info.hi !== null ? [info.lo, info.hi] : null} hue={info.hue} px={px} labels={labels} fluid={fluid} />;
 }
 
 export default function ReadingGauge({ e: r, size }: TileProps<ReadingTileModel>) {

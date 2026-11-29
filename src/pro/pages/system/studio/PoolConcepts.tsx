@@ -107,7 +107,7 @@ export function PoolRing({ v }: { v: NasStorageView }) {
       <div className="grid items-center gap-4 @[720px]:grid-cols-[260px_1fr]">
         {pct != null ? (
           <div className="mx-auto w-full max-w-[260px]">
-            <UsageGauge value={pct} label={`of ${p.total}`} icon={Database01Icon} warn={80} bad={90} />
+            <UsageGauge value={pct} label={`of ${p.total}`} icon={Database01Icon} warn={80} bad={90} range={v.spans?.poolPct} />
           </div>
         ) : null}
         <div className="grid grid-cols-2 gap-2 @[1000px]:grid-cols-3">

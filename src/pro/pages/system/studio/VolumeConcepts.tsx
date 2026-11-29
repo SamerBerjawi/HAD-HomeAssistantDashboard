@@ -107,7 +107,7 @@ export function VolumeGauges({ v }: { v: NasStorageView }) {
         <Card title={name(vol)} icon={Folder01Icon} aside={<Chips vol={vol} />}>
           {vol.usedPct != null ? (
             <div className="mx-auto w-full max-w-[220px]">
-              <UsageGauge value={vol.usedPct} label={`of ${vol.total}`} icon={PieChartIcon} warn={80} bad={90} />
+              <UsageGauge value={vol.usedPct} label={`of ${vol.total}`} icon={PieChartIcon} warn={80} bad={90} range={v.spans?.volPct} />
             </div>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
@@ -118,7 +118,7 @@ export function VolumeGauges({ v }: { v: NasStorageView }) {
         <Card title="Busy" icon={Activity01Icon}>
           {vol.utilization != null ? (
             <div className="mx-auto w-full max-w-[220px]">
-              <UsageGauge value={vol.utilization} label="of the time" icon={Activity01Icon} warn={70} bad={90} />
+              <UsageGauge value={vol.utilization} label="of the time" icon={Activity01Icon} warn={70} bad={90} range={v.spans?.volBusy} />
             </div>
           ) : (
             <span className="text-[13px] text-muted">The integration doesn’t report how busy the volume is.</span>

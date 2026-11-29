@@ -8,6 +8,7 @@ import { Activity01Icon, DashboardSpeed01Icon, FavouriteIcon, InformationCircleI
 import type { HealthToday } from '../../../lib/health/model';
 import { pastScores, scoresOf, type Score, type Scores } from '../../../lib/health/scores';
 import { Card } from '../../system/systemKit';
+import { spanOf } from '../../../ui/BandDial';
 import { ArcGauge, solidZone, type GaugeZone } from '../../../ui/bklit/GaugeChart';
 import { LineChart } from '../../../ui/bklit/LineChart';
 import { HEALTH_COLOR, Label, Missing, num } from '../healthKit';
@@ -48,6 +49,7 @@ const Note = () => (
 /** A · three dials side by side, the word under each, how each is worked out below. */
 export function ScoreDials({ t }: { t: HealthToday }) {
   const s = scoresOf(t);
+  const past = pastScores(t, 30);
   return (
     <Card title="Your scores" icon={SparklesIcon}>
       <div className="grid grid-cols-3 gap-2 @[700px]:gap-6">
@@ -55,7 +57,7 @@ export function ScoreDials({ t }: { t: HealthToday }) {
           const v = s[k.key];
           return v ? (
             <div key={k.key} className="flex min-w-0 flex-col items-center gap-1">
-              <ArcGauge value={v.value} centerText={String(v.value)} label={k.label} icon={k.icon} zones={k.zones} compact />
+              <ArcGauge value={v.value} centerText={String(v.value)} label={k.label} icon={k.icon} zones={k.zones} range={spanOf([...past.map((d) => d[k.key]), v.value])} compact />
               <span className="text-[13px] font-semibold" style={{ color: k.color(v) }}>
                 {v.word}
               </span>
@@ -82,6 +84,8 @@ export function ScoreDials({ t }: { t: HealthToday }) {
 /** B · a card per score: its word with the dial in the top right corner (A's), then what made it, each against your usual. */
 export function ScoreContributors({ t }: { t: HealthToday }) {
   const s = scoresOf(t);
+  // The dial's fill: the lowest to highest score of the last 30 days and today.
+  const past = pastScores(t, 30);
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 @[900px]:grid-cols-3">
@@ -103,7 +107,7 @@ export function ScoreContributors({ t }: { t: HealthToday }) {
                       </span>
                     </div>
                     <div className="w-[124px] shrink-0">
-                      <ArcGauge value={v.value} centerText={String(v.value)} label={k.label} icon={k.icon} zones={k.zones} compact />
+                      <ArcGauge value={v.value} centerText={String(v.value)} label={k.label} icon={k.icon} zones={k.zones} range={spanOf([...past.map((d) => d[k.key]), v.value])} compact />
                     </div>
                   </div>
                   <ul className="flex flex-col gap-3">

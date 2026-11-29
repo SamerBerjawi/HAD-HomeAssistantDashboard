@@ -5,6 +5,8 @@
  * (owner, 2026-11-28: real data only).
  */
 import type { LineDatum } from '../../ui/bklit/LineChart';
+import { spanOf } from '../../ui/BandDial';
+import { spanIn } from '../historySpan';
 
 type States = Record<string, { state?: string; attributes?: Record<string, unknown> } | undefined>;
 
@@ -17,6 +19,8 @@ export interface NasStorageView {
   volumeHistory: LineDatum[];
   /** The overall rates (`netDown`, `netUp`, `diskRead`, `diskWrite`, `volRead`, `volWrite`). */
   rateHistory: LineDatum[];
+  /** Each dial's low–high over the window (`nasGaugeSpans`), in the reading's own unit; none in the studio. */
+  spans?: Record<string, [number, number] | null>;
   /** The NAS's controls; the studio leaves them out, so its buttons do nothing. */
   act?: { press: (entityId: string) => void; choose: (entityId: string, option: string) => void };
 }
@@ -317,6 +321,36 @@ export function nasStorageIds(bays: number[]) {
     for (const [k, s] of [['r', 'read_rate'], ['w', 'write_rate']])
       ids[`${k}${bay}`] = ['dxp', 'ugreen_nas'].flatMap((p) => [`sensor.${p}_pool_1_disk_${bay}_${s}_raw`, `sensor.${p}_pool_1_disk_${bay}_${s}`]);
   return ids;
+}
+
+const DISK = (bay: number, k: string) => [`sensor.dxp_pool_1_disk_${bay}_${k}`, `sensor.ugreen_nas_pool_1_disk_${bay}_${k}`];
+/** The sensors behind the NAS dials: processor, memory, each bay's temperature (`t1`…) and how busy it is (`u1`…), the volume's busy share, and the sizes behind the used-space dials. */
+export function nasGaugeIds(bays: number[]) {
+  const ids: Record<string, string[]> = {
+    cpu: ['sensor.ugreen_nas_cpu_usage'],
+    temp: ['sensor.ugreen_nas_cpu_temperature'],
+    ram: ['sensor.ugreen_nas_ram_usage', 'sensor.ugreen_nas_memory_usage'],
+    volBusy: ['sensor.dxp_pool_1_volume_1_utilization'],
+    poolUsed: ['sensor.ugreen_nas_pool_1_used_size'],
+    poolFree: ['sensor.ugreen_nas_pool_1_free_size'],
+    volUsed: ['sensor.ugreen_nas_pool_1_volume_1_used_size'],
+    volFree: ['sensor.ugreen_nas_pool_1_volume_1_available_size']
+  };
+  for (const bay of bays) {
+    ids[`t${bay}`] = DISK(bay, 'temperature');
+    ids[`u${bay}`] = DISK(bay, 'utilization');
+  }
+  return ids;
+}
+/** Each dial's low–high: raw readings for the direct ones, the used share per bucket for pool and volume space. */
+export function nasGaugeSpans(res: Parameters<typeof bucketHistory>[0], ids: Record<string, string[]>, start: number, end: number): Record<string, [number, number] | null> {
+  const out: Record<string, [number, number] | null> = {};
+  for (const k of Object.keys(ids)) if (!/^(pool|vol)(Used|Free)$/.test(k)) out[k] = spanIn(res, ids[k]);
+  for (const g of ['pool', 'vol'] as const) {
+    const pts = bucketHistory(res, { u: ids[`${g}Used`], f: ids[`${g}Free`] }, start, end, 48);
+    out[`${g}Pct`] = spanOf(pts.map((p) => pct(p.values.u, p.values.f)));
+  }
+  return out;
 }
 
 export const nasHistoryPoints = (res: Parameters<typeof bucketHistory>[0], start: number, end: number, buckets: number) => bucketHistory(res, NAS_RATE_IDS, start, end, buckets);

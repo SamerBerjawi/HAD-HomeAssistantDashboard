@@ -28,6 +28,7 @@ export function nasActions(nas: NasModel): Action[] {
 }
 
 const tempPct = (t: number) => Math.min(100, (t / 90) * 100);
+const tempRange = (r: [number, number] | null | undefined): [number, number] | null => (r ? [tempPct(r[0]), tempPct(r[1])] : null);
 const tempTone = (t: number): Tone => toneOf(t, 60, 75);
 const tempWord = (t: number) => ['Cool', 'Warm', 'Hot'][['success', 'warning', 'danger'].indexOf(tempTone(t))];
 const loadWord = (v: number, warn = 60, bad = 85) => ['Optimal', 'Elevated', 'High'][['success', 'warning', 'danger'].indexOf(toneOf(v, warn, bad))];
@@ -299,13 +300,13 @@ export function ComputeSheet({ v }: { v: NasStorageView }) {
       <Card title={m.cpuModel || 'Processor'} icon={CpuIcon} aside={m.cpu != null ? <StatusChip tone={toneOf(m.cpu, 60, 85)}>{loadWord(m.cpu)}</StatusChip> : null}>
         <Specs m={m} />
         <div className="grid grid-cols-2 gap-2">
-          {m.cpu != null ? <UsageGauge value={m.cpu} label="Use" icon={CpuIcon} /> : null}
-          {m.temp != null ? <UsageGauge value={tempPct(m.temp)} text={`${m.temp.toFixed(0)}°C`} label={m.tempMessage.length <= 12 && m.tempMessage ? m.tempMessage : tempWord(m.temp)} icon={ThermometerIcon} warn={(60 / 90) * 100} bad={(75 / 90) * 100} /> : null}
+          {m.cpu != null ? <UsageGauge value={m.cpu} label="Use" icon={CpuIcon} range={v.spans?.cpu} /> : null}
+          {m.temp != null ? <UsageGauge value={tempPct(m.temp)} text={`${m.temp.toFixed(0)}°C`} label={m.tempMessage.length <= 12 && m.tempMessage ? m.tempMessage : tempWord(m.temp)} icon={ThermometerIcon} warn={(60 / 90) * 100} bad={(75 / 90) * 100} range={tempRange(v.spans?.temp)} /> : null}
         </div>
       </Card>
       <Card title="Memory" icon={RamMemoryIcon} aside={m.ram != null ? <StatusChip tone={toneOf(m.ram, 70, 90)}>{loadWord(m.ram, 70, 90)}</StatusChip> : null}>
         <div className="grid items-center gap-3 @[420px]:grid-cols-[1fr_1.3fr]">
-          {m.ram != null ? <UsageGauge value={m.ram} label={m.ramTotal ? `of ${m.ramTotal}` : 'used'} icon={RamMemoryIcon} warn={70} bad={90} /> : null}
+          {m.ram != null ? <UsageGauge value={m.ram} label={m.ramTotal ? `of ${m.ramTotal}` : 'used'} icon={RamMemoryIcon} warn={70} bad={90} range={v.spans?.ram} /> : null}
           <div className="flex flex-col">
             {[
               ['Used', m.ramUsed],

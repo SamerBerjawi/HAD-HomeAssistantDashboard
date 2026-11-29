@@ -91,7 +91,7 @@ export function NoHistory({ loading, height = 168 }: { loading?: boolean; height
 }
 
 /** A used / free gauge card (memory, disk): the gauge, then the two rows with their share. */
-export function UsageCard({ title, icon, percent, used, free, total, warn, bad, words, chip, children }: { title: string; icon: IconSvgElement; percent: number; used: string; free: string; total?: string; warn: number; bad: number; words: [string, string, string]; chip?: ReactNode; children?: ReactNode }) {
+export function UsageCard({ title, icon, percent, range, used, free, total, warn, bad, words, chip, children }: { title: string; icon: IconSvgElement; percent: number; range?: [number, number] | null; used: string; free: string; total?: string; warn: number; bad: number; words: [string, string, string]; chip?: ReactNode; children?: ReactNode }) {
   const tone = toneOf(percent, warn, bad);
   const row = (label: string, value: string, share: number, color: string) => (
     <div className="flex items-center gap-2 border-t border-[color-mix(in_oklab,var(--foreground)_8%,transparent)] pt-2.5 text-[14px]">
@@ -104,7 +104,7 @@ export function UsageCard({ title, icon, percent, used, free, total, warn, bad, 
   return (
     <Card title={title} icon={icon} aside={chip ?? <StatusChip tone={tone}>{words[tone === 'success' ? 0 : tone === 'warning' ? 1 : 2]}</StatusChip>}>
       <div className="@container mx-auto w-full max-w-[220px]">
-        <ArcGauge className="w-full" value={percent} centerText={`${percent.toFixed(0)}%`} label={total ? `of ${total}` : 'used'} icon={icon} zones={loadZones(warn, bad)} />
+        <ArcGauge className="w-full" value={percent} centerText={`${percent.toFixed(0)}%`} label={total ? `of ${total}` : 'used'} icon={icon} zones={loadZones(warn, bad)} range={range} />
       </div>
       <div className="flex flex-col gap-2.5">
         {row('Used', used, percent, TONE_COLOR[tone])}
@@ -144,10 +144,10 @@ export function ToggleRow({ icon, label, sub, on, onChange, disabled }: { icon: 
 }
 
 /** A percentage gauge (Live load dial) filling its column; zones default to load zones at warn / bad. */
-export function UsageGauge({ value, label, icon, warn = 60, bad = 85, text, zones }: { value: number; label: string; icon: IconSvgElement; warn?: number; bad?: number; text?: string; zones?: readonly GaugeZone[] }) {
+export function UsageGauge({ value, label, icon, warn = 60, bad = 85, text, zones, range }: { value: number; label: string; icon: IconSvgElement; warn?: number; bad?: number; text?: string; zones?: readonly GaugeZone[]; range?: [number, number] | null }) {
   return (
     <div className="@container w-full min-w-0">
-      <ArcGauge className="w-full" value={value} centerText={text ?? `${value.toFixed(0)}%`} label={label} icon={icon} zones={zones ?? loadZones(warn, bad)} />
+      <ArcGauge className="w-full" value={value} centerText={text ?? `${value.toFixed(0)}%`} label={label} icon={icon} zones={zones ?? loadZones(warn, bad)} range={range} />
     </div>
   );
 }

@@ -1,8 +1,8 @@
 /**
  * Pro-UI GaugeChart & GridBalanceBar. Every arc gauge is the standard Pro dial (`BandDial`, the
- * Areas Reading "Gauge", owner 2026-11-28): a half-dial with the good range in green and a needle
- * at the value in the colour of the zone it is in; the value under it and the label below in that
- * colour. Zones are on 0–100; the good range is the zone(s) coloured `GOOD`.
+ * Areas Reading "Gauge", owner 2026-11-28): a half-dial with the low-to-high of the value's history
+ * filled (`range`, when the caller has history) and a needle at the value in the colour of the zone it
+ * is in; the value under it and the label below in that colour. Zones are on 0–100 and only colour.
  */
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { PlugSocketIcon } from '@hugeicons/core-free-icons';
@@ -42,8 +42,10 @@ interface ArcGaugeProps {
   centerText: string;
   label: string;
   icon: IconSvgElement;
-  /** Zones on 0–100 (percent mode). Default: load zones 60 / 85. */
+  /** Zones on 0–100 (percent mode): the needle's colour. Default: load zones 60 / 85. */
   zones?: readonly GaugeZone[];
+  /** The low and high of the value's history on the same scale (percent mode), see `spanOf`. */
+  range?: [number, number] | null;
   compact?: boolean;
   className?: string;
 }
@@ -55,13 +57,7 @@ const BIPOLAR_ZONES: GaugeZone[] = [
 
 /** The colour of the zone a value sits in. */
 const zoneColor = (zones: readonly GaugeZone[], v: number) => (zones.find((z) => v >= z.from && v <= z.to) ?? zones[zones.length - 1]).color;
-/** The good range: the span of the zones coloured GOOD. */
-function goodBand(zones: readonly GaugeZone[]): [number, number] | null {
-  const good = zones.filter((z) => z.color === GOOD);
-  return good.length && good.length < zones.length ? [Math.min(...good.map((z) => z.from)), Math.max(...good.map((z) => z.to))] : null;
-}
-
-export function ArcGauge({ mode = 'percent', value, centerText, label, icon, zones, compact = false, className }: ArcGaugeProps) {
+export function ArcGauge({ mode = 'percent', value, centerText, label, icon, zones, range, compact = false, className }: ArcGaugeProps) {
   const bipolar = mode === 'bipolar';
   const dial = bipolar ? (Math.max(-1, Math.min(1, value)) + 1) * 50 : Math.max(0, Math.min(100, value));
   const z = bipolar ? BIPOLAR_ZONES : (zones ?? loadZones());
@@ -71,7 +67,7 @@ export function ArcGauge({ mode = 'percent', value, centerText, label, icon, zon
   return (
     <div role="img" aria-label={`${label}: ${centerText}`} className={cn('flex min-w-0 flex-col items-center text-center', className)}>
       <div className={cn('flex w-full flex-col items-center', compact ? 'max-w-[150px]' : 'max-w-[200px]')}>
-        <BandDial value={dial} band={bipolar ? null : goodBand(z)} hue={hue} px={120} fluid />
+        <BandDial value={dial} range={bipolar ? null : range} hue={hue} px={120} fluid />
         <span className={cn('-mt-[18%] font-semibold tracking-tight text-foreground tabular-nums leading-none', compact ? 'text-[18px]' : 'text-[24px]')}>
           {kwhMatch ? kwhMatch[1] : centerText}
           {kwhMatch ? <span className="ml-0.5 text-[11px] font-medium text-muted">{kwhMatch[2]}</span> : null}

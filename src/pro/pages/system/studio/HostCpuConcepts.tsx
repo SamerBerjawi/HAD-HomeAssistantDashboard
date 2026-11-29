@@ -9,7 +9,7 @@ import { Button, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { Analytics01Icon, ChartDecreaseIcon, ChartIncreaseIcon, ChartLineData01Icon, Clock01Icon, CpuIcon, GlobalIcon, HardDriveIcon, LayoutGridIcon, RamMemoryIcon, ServerStack01Icon, ThermometerIcon, ArrowRight02Icon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
-import { BandDial } from '../../../ui/BandDial';
+import { BandDial, spanOf } from '../../../ui/BandDial';
 import { ArcGauge, GaugeCard, loadZones } from '../../../ui/bklit/GaugeChart';
 import { Card, Fact, Legend, StatusChip, TONE_COLOR, type Tone } from '../systemKit';
 import { Meter } from './OverviewConcepts';
@@ -36,7 +36,12 @@ function verdict(h: HostView): { tone: Tone; text: string } {
   if (!off.length) return { tone: 'success', text: 'All normal' };
   return { tone: off.some((r) => r.tone === 'danger') ? 'danger' : 'warning', text: off.map((r) => `${r.name} ${r.word.toLowerCase()}`).join(', ') };
 }
-const band = (g: Gauge): [number, number] => [0, g === 'temp' ? tempPct(limits(g)[0]) : limits(g)[0]];
+/** The low and high of a reading over the history, on its dial's scale. */
+const KEY: Record<Gauge, HostKey> = { load: 'cpuUsage', temp: 'cpuTemp', memory: 'memoryUsage', disk: 'diskUsage' };
+const rangeOf = (h: HostView, g: Gauge) => {
+  const r = spanOf(h.history.map((d) => d.values[KEY[g]]));
+  return r && g === 'temp' ? ([tempPct(r[0]), tempPct(r[1])] as [number, number]) : r;
+};
 
 // ── Overview ─────────────────────────────────────────────────────────────
 
@@ -98,7 +103,7 @@ export function OverviewMachine({ h }: { h: HostView }) {
         <div className="grid grid-cols-2 gap-3 @[480px]:grid-cols-4 @[760px]:w-[460px]">
           {readings(h).map((r) => (
             <div key={r.g} className="flex flex-col items-center gap-1 text-center">
-              <BandDial value={r.dial} band={band(r.g)} hue={TONE_COLOR[r.tone]} px={96} fluid />
+              <BandDial value={r.dial} range={rangeOf(h, r.g)} hue={TONE_COLOR[r.tone]} px={96} fluid />
               <span className="-mt-[22%] text-[17px] font-semibold tabular-nums">{r.text}</span>
               <span className="flex items-center gap-1 text-[12px] font-medium" style={{ color: TONE_COLOR[r.tone] }}>
                 <HugeiconsIcon icon={r.icon} size={12} />
@@ -206,12 +211,12 @@ export function CpuGauges({ h }: { h: HostView }) {
         <div className="grid gap-3 @[560px]:grid-cols-2 @[860px]:grid-cols-1 @[1100px]:grid-cols-2">
           {has.cpu ? (
             <GaugeCard title="Use" icon={CpuIcon} meta={<StatusChip tone={toneFor('load', m.cpuUsage)}>{wordFor('load', m.cpuUsage)}</StatusChip>} stats={stats(h, 'cpuUsage', m.cpuUsage, pct)}>
-              <ArcGauge className="w-full" value={m.cpuUsage} centerText={pct(m.cpuUsage)} label="Processor" icon={CpuIcon} zones={loadZones(60, 85)} />
+              <ArcGauge className="w-full" value={m.cpuUsage} centerText={pct(m.cpuUsage)} label="Processor" icon={CpuIcon} zones={loadZones(60, 85)} range={rangeOf(h, 'load')} />
             </GaugeCard>
           ) : null}
           {has.temp ? (
             <GaugeCard title="Temperature" icon={ThermometerIcon} meta={<StatusChip tone={toneFor('temp', m.cpuTemp)}>{wordFor('temp', m.cpuTemp)}</StatusChip>} stats={stats(h, 'cpuTemp', m.cpuTemp, (v) => `${v.toFixed(0)}°C`)}>
-              <ArcGauge className="w-full" value={tempPct(m.cpuTemp)} centerText={deg(h)} label="Processor" icon={ThermometerIcon} zones={loadZones(tempPct(60), tempPct(75))} />
+              <ArcGauge className="w-full" value={tempPct(m.cpuTemp)} centerText={deg(h)} label="Processor" icon={ThermometerIcon} zones={loadZones(tempPct(60), tempPct(75))} range={rangeOf(h, 'temp')} />
             </GaugeCard>
           ) : null}
         </div>

@@ -24,14 +24,17 @@ const mbs = (v: number) => `${v.toFixed(1)} MB/s`;
 const temp = (d: NasDisk) => (d.temperature == null ? '—' : `${d.temperature} °C`);
 const join = (...parts: string[]) => parts.filter(Boolean).join(' · ');
 
-function TempGauge({ d }: { d: NasDisk }) {
+type Spans = NasStorageView['spans'];
+const onArc = (t: number) => Math.min(100, (t / 70) * 100);
+function TempGauge({ d, spans }: { d: NasDisk; spans?: Spans }) {
   if (d.temperature == null) return null;
   // 0–70 °C on the arc.
-  return <UsageGauge value={Math.min(100, (d.temperature / 70) * 100)} text={`${d.temperature}°`} label="Temperature" icon={TemperatureIcon} warn={(45 / 70) * 100} bad={(55 / 70) * 100} />;
+  const r = spans?.[`t${d.bay}`];
+  return <UsageGauge value={onArc(d.temperature)} text={`${d.temperature}°`} label="Temperature" icon={TemperatureIcon} warn={(45 / 70) * 100} bad={(55 / 70) * 100} range={r ? [onArc(r[0]), onArc(r[1])] : null} />;
 }
-function BusyGauge({ d }: { d: NasDisk }) {
+function BusyGauge({ d, spans }: { d: NasDisk; spans?: Spans }) {
   if (d.utilization == null) return null;
-  return <UsageGauge value={d.utilization} label={asleep(d) ? 'Asleep' : 'Busy'} icon={Activity01Icon} warn={70} bad={90} />;
+  return <UsageGauge value={d.utilization} label={asleep(d) ? 'Asleep' : 'Busy'} icon={Activity01Icon} warn={70} bad={90} range={spans?.[`u${d.bay}`]} />;
 }
 
 function Smart({ d }: { d: NasDisk }) {
@@ -41,7 +44,7 @@ function Smart({ d }: { d: NasDisk }) {
 
 // ── A · Sleds ────────────────────────────────────────────────────────────────
 
-function Sled({ d, history }: { d: NasDisk; history?: NasStorageView['diskHistory'][number] }) {
+function Sled({ d, history, spans }: { d: NasDisk; history?: NasStorageView['diskHistory'][number]; spans?: Spans }) {
   const life = hoursWords(d.hours);
   return (
     <Card className="gap-4">
@@ -69,8 +72,8 @@ function Sled({ d, history }: { d: NasDisk; history?: NasStorageView['diskHistor
         {d.status ? <StatusChip tone={wordTone(d.status)}>{d.status}</StatusChip> : null}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <TempGauge d={d} />
-        <BusyGauge d={d} />
+        <TempGauge d={d} spans={spans} />
+        <BusyGauge d={d} spans={spans} />
       </div>
       <div className="flex flex-col divide-y divide-[color-mix(in_oklab,var(--foreground)_8%,transparent)]">
         <Row label="Capacity and type">{join(d.size, d.type) || '—'}</Row>
@@ -99,7 +102,7 @@ export function DisksSleds({ v, onAdopt }: { v: NasStorageView; onAdopt?: () => 
   return (
     <div className="grid gap-3 @[640px]:grid-cols-2 @[960px]:grid-cols-4">
       {v.nas.disks.map((d) => (
-        <Sled key={d.bay} d={d} history={v.diskHistory[d.bay]} />
+        <Sled key={d.bay} d={d} history={v.diskHistory[d.bay]} spans={v.spans} />
       ))}
       {empty.map((b) => (
         <EmptyBay key={b} bay={b} adopt={v.nas.buttons.adopt} onAdopt={onAdopt} />
@@ -350,8 +353,8 @@ export function DisksFocus({ v }: { v: NasStorageView }) {
         </Card>
         <Card title="Right now" icon={Activity01Icon}>
           <div className="mx-auto grid w-full max-w-[460px] grid-cols-2 gap-3">
-            <TempGauge d={d} />
-            <BusyGauge d={d} />
+            <TempGauge d={d} spans={v.spans} />
+            <BusyGauge d={d} spans={v.spans} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             {[

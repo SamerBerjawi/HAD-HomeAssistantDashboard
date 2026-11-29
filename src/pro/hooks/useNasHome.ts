@@ -8,7 +8,7 @@ import type { HistoryTimeRange } from '@/hooks/useSystemMetrics';
 import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { timeLabel } from '../pages/system/systemKit';
-import { NAS_RATE_IDS, bucketHistory, nasHistoryPoints, nasStorageIds, readNas, type NasRate, type NasStorageView } from '../lib/system/nas';
+import { NAS_RATE_IDS, bucketHistory, nasGaugeIds, nasGaugeSpans, nasHistoryPoints, nasStorageIds, readNas, type NasRate, type NasStorageView } from '../lib/system/nas';
 import { useServiceCall } from '../widgets/shared/useServiceCall';
 
 export type NasPoint = { date: Date; values: Record<NasRate, number | null> };
@@ -20,6 +20,7 @@ export function useNasHome() {
   const [timeRange, setTimeRange] = useState<HistoryTimeRange>('24h');
   const [history, setHistory] = useState<NasPoint[]>([]);
   const [storageHistory, setStorageHistory] = useState<ReturnType<typeof bucketHistory<string>>>([]);
+  const [spans, setSpans] = useState<Record<string, [number, number] | null>>({});
   const [loadingHistory, setLoadingHistory] = useState(false);
   // Which bays exist (not their live values), so the history request doesn't re-run on every state change.
   const bayKey = (model?.disks ?? []).map((d) => d.bay).join(',');
@@ -28,16 +29,19 @@ export function useNasHome() {
   const refresh = useCallback(async () => {
     if (!present || haWebSocketService.isDemo()) {
       setStorageHistory([]);
+      setSpans({});
       return setHistory([]);
     }
-    const storageIds = nasStorageIds(bayKey ? bayKey.split(',').map(Number) : []);
+    const bays = bayKey ? bayKey.split(',').map(Number) : [];
+    const storageIds = nasStorageIds(bays);
+    const gaugeIds = nasGaugeIds(bays);
     setLoadingHistory(true);
     const end = Date.now();
     const start = end - hours * 3600_000;
     const res = await haWebSocketService
       .sendRequest<Record<string, { s?: string; lu?: number }[]>>('history/history_during_period', {
         start_time: new Date(start).toISOString(),
-        entity_ids: [...Object.values(NAS_RATE_IDS).flat(), ...Object.values(storageIds).flat()],
+        entity_ids: [...new Set([...Object.values(NAS_RATE_IDS).flat(), ...Object.values(storageIds).flat(), ...Object.values(gaugeIds).flat()])],
         minimal_response: true,
         no_attributes: true,
         significant_changes_only: false
@@ -46,6 +50,7 @@ export function useNasHome() {
     const buckets = hours === 1 ? 30 : 48;
     setHistory(res ? nasHistoryPoints(res, start, end, buckets) : []);
     setStorageHistory(res ? bucketHistory(res, storageIds, start, end, buckets) : []);
+    setSpans(res ? nasGaugeSpans(res, gaugeIds, start, end) : {});
     setLoadingHistory(false);
   }, [present, hours, bayKey]);
   useEffect(() => {
@@ -73,8 +78,8 @@ export function useNasHome() {
         })
       : [];
     const rateHistory = history.map((p) => ({ label: timeLabel(p.date), values: p.values }));
-    return { nas, diskHistory, volumeHistory, rateHistory };
-  }, [model, history, storageHistory]);
+    return { nas, diskHistory, volumeHistory, rateHistory, spans };
+  }, [model, history, storageHistory, spans]);
 
   return { model: model ?? readNasEmpty, present, history, storage, loadingHistory, timeRange, setTimeRange, refresh, press, choose };
 }

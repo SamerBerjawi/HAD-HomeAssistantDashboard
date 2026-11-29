@@ -42,8 +42,8 @@ const internetTone = (r: RouterModel): Tone => (r.internet ? wordTone(r.internet
 const internetWord = (r: RouterModel) => (r.internet ? r.internet[0].toUpperCase() + r.internet.slice(1) : 'Not reported');
 const loads = (r: RouterModel) =>
   [
-    r.cpu != null && { key: 'cpu', label: 'Processor', icon: CpuIcon, value: r.cpu, tone: toneOf(r.cpu, 60, 85), word: r.cpu < 60 ? 'Optimal' : r.cpu < 85 ? 'Elevated' : 'High', band: [0, 60] as [number, number] },
-    r.memory != null && { key: 'mem', label: 'Memory', icon: RamMemoryIcon, value: r.memory, tone: toneOf(r.memory, 70, 90), word: r.memory < 70 ? 'Optimal' : r.memory < 90 ? 'Elevated' : 'Critical', band: [0, 70] as [number, number] }
+    r.cpu != null && { key: 'cpu', label: 'Processor', icon: CpuIcon, value: r.cpu, tone: toneOf(r.cpu, 60, 85), word: r.cpu < 60 ? 'Optimal' : r.cpu < 85 ? 'Elevated' : 'High' },
+    r.memory != null && { key: 'mem', label: 'Memory', icon: RamMemoryIcon, value: r.memory, tone: toneOf(r.memory, 70, 90), word: r.memory < 70 ? 'Optimal' : r.memory < 90 ? 'Elevated' : 'Critical' }
   ].filter((x): x is Exclude<typeof x, false> => !!x);
 
 /** Restart and "Open router page", both asking first. */
@@ -117,7 +117,7 @@ export function OverviewGateway({ r: v }: { r: RouterView }) {
           <div className="grid grid-cols-2 gap-3 @[900px]:w-[260px]">
             {loads(r).map((l) => (
               <div key={l.key} className="flex flex-col items-center text-center">
-                <BandDial value={l.value} band={l.band} hue={TONE_COLOR[l.tone]} px={110} fluid />
+                <BandDial value={l.value} hue={TONE_COLOR[l.tone]} px={110} fluid />
                 <span className="-mt-[22%] text-[17px] font-semibold tabular-nums">{l.value.toFixed(0)}%</span>
                 <span className="flex items-center gap-1 text-[12px] font-medium" style={{ color: TONE_COLOR[l.tone] }}>
                   <HugeiconsIcon icon={l.icon} size={12} />

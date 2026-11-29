@@ -9,7 +9,7 @@ import { Button } from '@heroui/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { ArrowDataTransferVerticalIcon, ArrowDown02Icon, ArrowUp02Icon, EthernetPortIcon, HardDriveIcon, PackageIcon, RamMemoryIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
-import { BandDial } from '../../../ui/BandDial';
+import { BandDial, spanOf } from '../../../ui/BandDial';
 import { Card, Legend, StatusChip, TONE_COLOR, UsageCard } from '../systemKit';
 import { Row } from './storageKit';
 import { HostChart, amount, limits, toneFor, wordFor, type HostLine } from './hostKit';
@@ -34,7 +34,7 @@ export function SpaceGauges({ h }: { h: HostView }) {
   return (
     <div className="grid gap-3 @[640px]:grid-cols-2">
       {resources(h).map((r) => (
-        <UsageCard key={r.g} title={r.name} icon={r.icon} percent={r.pct} used={r.used} free={r.free} total={r.total || undefined} warn={limits(r.g)[0]} bad={limits(r.g)[1]} words={r.g === 'memory' ? ['Optimal', 'Elevated', 'Critical'] : ['Healthy', 'Filling', 'Critical']} />
+        <UsageCard key={r.g} title={r.name} icon={r.icon} percent={r.pct} range={spanOf(h.history.map((d) => d.values[r.key]))} used={r.used} free={r.free} total={r.total || undefined} warn={limits(r.g)[0]} bad={limits(r.g)[1]} words={r.g === 'memory' ? ['Optimal', 'Elevated', 'Critical'] : ['Healthy', 'Filling', 'Critical']} />
       ))}
     </div>
   );
@@ -91,7 +91,7 @@ export function SpaceTrend({ h }: { h: HostView }) {
           <div className="grid gap-4 @[560px]:grid-cols-[150px_1fr] @[960px]:grid-cols-1 @[1180px]:grid-cols-[150px_1fr]">
             <div className="flex flex-col items-center gap-2">
               <div className="flex w-full max-w-[150px] flex-col items-center">
-                <BandDial value={r.pct} band={[0, limits(r.g)[0]]} hue={TONE_COLOR[r.tone]} px={120} fluid />
+                <BandDial value={r.pct} range={spanOf(h.history.map((d) => d.values[r.key]))} hue={TONE_COLOR[r.tone]} px={120} fluid />
                 <span className="-mt-[18%] text-[22px] font-semibold tabular-nums">{r.pct.toFixed(0)}%</span>
               </div>
               <div className="flex w-full flex-col gap-1">

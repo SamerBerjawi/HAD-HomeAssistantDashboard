@@ -12,6 +12,7 @@ import type { AdGuardTimeseriesPoint } from '@/types/network';
 import { cn } from '@/lib/utils';
 import { AreaChart } from '../../../ui/bklit/AreaChart';
 import { LineChart } from '../../../ui/bklit/LineChart';
+import { spanOf } from '../../../ui/BandDial';
 import { Card, Fact, Legend, NoHistory, StatusChip, TONE_COLOR, ToggleRow, UsageGauge, type Tone } from '../systemKit';
 import { count, useAdGuardToggle } from './netKit';
 import type { AdGuardView } from './netSamples';
@@ -126,8 +127,8 @@ export function OverviewGauge({ a: v }: P) {
       <div className="grid items-center gap-4 @[640px]:grid-cols-[220px_1fr]">
         {a.ratio != null ? (
           <div className="mx-auto w-full max-w-[220px]">
-            {/* A high block share is not a fault, so the dial stays green across the usual range. */}
-            <UsageGauge value={a.ratio} text={pct(a.ratio)} label="blocked" icon={FilterIcon} warn={40} bad={70} />
+            {/* The fill is the lowest to highest block share over the history window. */}
+            <UsageGauge value={a.ratio} text={pct(a.ratio)} label="blocked" icon={FilterIcon} warn={40} bad={70} range={spanOf(v.history.map((p) => (p.totalQueries ? (p.blockedQueries / p.totalQueries) * 100 : null)))} />
           </div>
         ) : null}
         <div className="flex min-w-0 flex-col gap-2">

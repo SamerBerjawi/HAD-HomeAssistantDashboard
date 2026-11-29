@@ -10,6 +10,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { Activity01Icon, Award01Icon, Download04Icon, InformationCircleIcon, Settings02Icon, Timer01Icon, Upload04Icon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { goodZones } from '../../../ui/bklit/GaugeChart';
+import { spanOf } from '../../../ui/BandDial';
 import { Card, Legend, StatusChip, TONE_COLOR, UsageGauge } from '../systemKit';
 import { GRADES, gradeOf, hasBloat, mbps, ms, planSpeed, planTone, planWords } from './netKit';
 import type { SpeedView } from './netSamples';
@@ -208,9 +209,15 @@ const NO_PLAN = (s: SpeedView['s']) =>
     : 'Set the speeds you pay for in the Ookla Speedtest options (Settings → Devices & services → Ookla Speedtest → Configure) and turn on its plan compliance sensors.';
 function plans(s: SpeedView['s']) {
   return [
-    { label: 'Download', icon: Download04Icon, x: s.download, pct: s.downloadPlan },
-    { label: 'Upload', icon: Upload04Icon, x: s.upload, pct: s.uploadPlan }
-  ].filter((p): p is { label: string; icon: IconSvgElement; x: number | null; pct: number } => p.pct != null);
+    { label: 'Download', icon: Download04Icon, x: s.download, pct: s.downloadPlan, key: 'downloadMbps' as const },
+    { label: 'Upload', icon: Upload04Icon, x: s.upload, pct: s.uploadPlan, key: 'uploadMbps' as const }
+  ].filter((p): p is { label: string; icon: IconSvgElement; x: number | null; pct: number; key: 'downloadMbps' | 'uploadMbps' } => p.pct != null);
+}
+
+/** The lowest and highest test in the history as a share of the plan. */
+function planRange(v: SpeedView, p: ReturnType<typeof plans>[number]) {
+  const plan = planSpeed(p.x, p.pct);
+  return plan ? spanOf(v.history.map((h) => (h[p.key] / plan) * 100)) : null;
 }
 
 /** A · Gauges: classic's share-of-plan dial per direction. */
@@ -223,7 +230,7 @@ export function PlanGauges({ s: v }: P) {
       {ps.map((p) => (
         <Card key={p.label} title={p.label} icon={p.icon} aside={<StatusChip tone={planTone(p.pct)}>{planWords(p.pct)}</StatusChip>}>
           <div className="mx-auto w-full max-w-[220px]">
-            <UsageGauge value={Math.min(100, p.pct)} text={`${p.pct.toFixed(0)}%`} label="of the plan" icon={p.icon} zones={goodZones(50, 80)} />
+            <UsageGauge value={Math.min(100, p.pct)} text={`${p.pct.toFixed(0)}%`} label="of the plan" icon={p.icon} zones={goodZones(50, 80)} range={planRange(v, p)} />
           </div>
           <Legend items={[{ label: 'Measured', value: mbps(p.x, s.unit), color: 'var(--accent)' }, { label: 'Plan', value: mbps(planSpeed(p.x, p.pct), s.unit), color: 'var(--muted)' }]} />
         </Card>

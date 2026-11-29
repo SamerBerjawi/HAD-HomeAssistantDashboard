@@ -12,7 +12,7 @@ import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { Activity01Icon, ArrowUpRight01Icon, Clock01Icon, DashboardSpeed01Icon, Download04Icon, GlobalIcon, Router01Icon, Timer01Icon, Upload04Icon } from '@hugeicons/core-free-icons';
 import type { SpeedTestTimeseriesPoint } from '@/types/network';
 import { cn } from '@/lib/utils';
-import { BandDial, GOOD_HUE } from '../../../ui/BandDial';
+import { BandDial, GOOD_HUE, spanOf } from '../../../ui/BandDial';
 import { LineChart } from '../../../ui/bklit/LineChart';
 import { Card, Fact, Legend, NoHistory, StatusChip, TONE_COLOR } from '../systemKit';
 import { ago, gradeOf, mbps, ms, planSpeed, planTone, RunTest } from './netKit';
@@ -84,8 +84,8 @@ export function OverviewReadouts({ s: v }: P) {
   );
 }
 
-/** One dial: on the plan's scale with the plan's top fifth marked good, else on its own round scale. */
-function Dial({ label, icon, x, pct, unit }: { label: string; icon: IconSvgElement; x: number | null; pct: number | null; unit: string }) {
+/** One dial: on the plan's scale, else on its own round scale; filled from the lowest to the highest test in the history. */
+function Dial({ label, icon, x, pct, unit, hist }: { label: string; icon: IconSvgElement; x: number | null; pct: number | null; unit: string; hist: number[] }) {
   const plan = planSpeed(x, pct);
   // Round ends: the dial prints them under the arc.
   const top = plan ? Math.ceil((plan * 1.1) / 50) * 50 : x ? 10 ** Math.ceil(Math.log10(Math.max(1, x))) : 100;
@@ -93,7 +93,7 @@ function Dial({ label, icon, x, pct, unit }: { label: string; icon: IconSvgEleme
   return (
     <div className="flex min-w-0 flex-col items-center gap-1">
       <div className="w-full max-w-[220px]">
-        <BandDial value={x} scale={[0, top]} band={plan ? [plan * 0.8, plan * 1.1] : null} hue={hue} px={200} fluid labels />
+        <BandDial value={x} scale={[0, top]} range={spanOf(hist)} hue={hue} px={200} fluid labels />
       </div>
       <span className="flex items-center gap-1.5 text-[13px] text-muted">
         <HugeiconsIcon icon={icon} size={14} />
@@ -115,8 +115,8 @@ export function OverviewDials({ s: v }: P) {
   return (
     <Card title="Speed test" icon={DashboardSpeed01Icon} aside={<RunTest s={v} />}>
       <div className="grid grid-cols-2 gap-4">
-        <Dial label="Download" icon={Download04Icon} x={s.download} pct={s.downloadPlan} unit={s.unit} />
-        <Dial label="Upload" icon={Upload04Icon} x={s.upload} pct={s.uploadPlan} unit={s.unit} />
+        <Dial label="Download" icon={Download04Icon} x={s.download} pct={s.downloadPlan} unit={s.unit} hist={v.history.map((p) => p.downloadMbps)} />
+        <Dial label="Upload" icon={Upload04Icon} x={s.upload} pct={s.uploadPlan} unit={s.unit} hist={v.history.map((p) => p.uploadMbps)} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[color-mix(in_oklab,var(--foreground)_8%,transparent)] pt-3 text-[13px]">
         {s.ping != null ? <Bit icon={Timer01Icon} text={`Ping ${ms(s.ping)}`} /> : null}
