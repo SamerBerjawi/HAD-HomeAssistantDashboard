@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { HAState } from '@/types';
 import type { Hass } from './runtime';
 
@@ -58,12 +58,19 @@ export function pendingRollback(hass: Hass, targets: string | string[]) {
   };
 }
 
+// Every card gets the same merged object, so graph.ts builds the graph once per update, not once per card.
+const merged = new WeakMap<Hass['states'], { current: Predictions; states: Hass['states'] }>();
+export function predicted(states: Hass['states'], current: Predictions) {
+  const saved = merged.get(states);
+  if (saved?.current === current) return saved.states;
+  const active = Object.entries(current).filter(([id, patch]) => states[id] === patch.base);
+  const next = active.length ? {...states, ...Object.fromEntries(active.map(([id, patch]) => [id, patch.state]))} : states;
+  merged.set(states, { current, states: next });
+  return next;
+}
+
 export function usePredictedStates(hass: Hass) {
   const key = keyOf(hass);
   const current = useSyncExternalStore(subscribe, () => predictions.get(key) ?? empty);
-  return useMemo(() => {
-    const active = Object.entries(current).filter(([id, patch]) => hass.states[id] === patch.base);
-    if (!active.length) return hass.states;
-    return {...hass.states, ...Object.fromEntries(active.map(([id, patch]) => [id, patch.state]))};
-  }, [current, hass.states]);
+  return predicted(hass.states, current);
 }
