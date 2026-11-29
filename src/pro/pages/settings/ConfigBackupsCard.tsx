@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Modal } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Download01Icon, HardDriveIcon, RefreshIcon, RotateLeft01Icon, Upload01Icon } from '@hugeicons/core-free-icons';
+import { Cancel01Icon, Download01Icon, HardDriveIcon, RefreshIcon, RotateLeft01Icon, Upload01Icon } from '@hugeicons/core-free-icons';
 import { FileTrigger } from 'react-aria-components';
 import { useUserConfig } from '@/contexts/ConfigContext';
 import { getAuthHeadersAsync } from '@/services/configStorageService';
@@ -126,16 +126,16 @@ export function ConfigBackupsCard() {
   };
 
   return (
-    <section aria-label="Backups and restore" className="pro-surface flex flex-col gap-4 rounded-2xl p-5">
+    <section aria-label="Backups and restore" className="pro-surface flex flex-col gap-4 rounded-[26px] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="pro-soft grid size-9 shrink-0 place-items-center rounded-xl">
             <HugeiconsIcon icon={HardDriveIcon} size={18} />
           </span>
           <div>
-            <h2 className="text-base font-semibold leading-tight">Backups &amp; Recovery</h2>
+            <h2 className="text-base font-semibold leading-tight">Backups</h2>
             <p className="mt-0.5 text-xs text-muted">
-              Export or import dashboard JSON, or roll back NAS storage to a previous automatic snapshot.
+              Save HAD’s settings to a file, load them from one, or go back to one of the server’s automatic snapshots.
             </p>
           </div>
         </div>
@@ -157,7 +157,7 @@ export function ConfigBackupsCard() {
       </div>
 
       {statusMessage ? (
-        <p className="rounded-xl bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-3 py-2 text-xs text-[var(--accent)]">
+        <p className="pro-soft rounded-xl px-3 py-2 text-xs">
           {statusMessage}
         </p>
       ) : null}
@@ -166,7 +166,7 @@ export function ConfigBackupsCard() {
         <div className="flex flex-col gap-2.5 border-t border-[color-mix(in_srgb,currentColor_10%,transparent)] pt-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold">NAS Rolling Snapshots</h3>
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold"><HugeiconsIcon icon={HardDriveIcon} size={14} />Server snapshots</h3>
               <p className="text-xs text-muted">Admins can restore any saved checkpoint for all connected devices.</p>
             </div>
             <Button size="sm" variant="ghost" isDisabled={loadingList} onPress={() => void loadBackups()} className="gap-1.5 text-xs">
@@ -227,9 +227,11 @@ export function ConfigBackupsCard() {
               </p>
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" isDisabled={restoring} onPress={() => setConfirmTarget(null)}>
+                  <HugeiconsIcon icon={Cancel01Icon} size={14} />
                   Cancel
                 </Button>
                 <Button size="sm" variant="primary" isDisabled={restoring} onPress={() => void handleConfirmRestore()}>
+                  <HugeiconsIcon icon={RotateLeft01Icon} size={14} />
                   {restoring ? 'Restoring…' : 'Restore snapshot'}
                 </Button>
               </div>

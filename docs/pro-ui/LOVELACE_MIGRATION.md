@@ -1,0 +1,118 @@
+# HAD → native Lovelace migration plan
+
+Goal: every HAD tile and page runs inside Home Assistant's own frontend as Lovelace cards and views, with no HAD server. The add-on (HAD SPA under Ingress) is a later, optional install path and not part of this plan.
+
+## Where we are (29 Nov 2026)
+
+- Source: `packages/lovelace-cards/` in this repo builds `src/pro` widgets into one ES module (`npm run build:cards` → `build/at-home-cards/at-home-cards.js`, about 3.5 MB). The `SamerBerjawi/at-home-cards` repo holds only that built file, README and `hacs.json`. It gets copied over by hand.
+- 23 cards registered in `pro/cards.tsx`: 12 overview widgets, 11 entity tiles, plus the Room tile. The Room page opens as a full-screen dialog (`room-page.tsx`).
+- How it works: each card is a custom element with its own shadow root and React root. `runtime.tsx` replaces HAD contexts (config, auth, service calls, images) with shims backed by the `hass` object. `request.ts` sends `callWS` through HA's own connection.
+- The pro UI already reads history and statistics from HA (`history/history_during_period`, `recorder/statistics_during_period`). It does not use HAD's SQLite energy store. That means most pages need no server at all.
+- Remaining HAD server dependencies: `/api/cameras` (go2rtc proxy, `useWebRtcCamera`), `/api/config*` and backups (settings, layouts), `/api/assets` and `/api/image-proxy` (room and vehicle photos), and `/api/adguard/stats`.
+- Settings the user changes in a card are saved to `localStorage` for each HA user. They are lost on other devices and in the Companion app, and uploaded photos are saved as data URLs inside that storage.
+
+## Principles
+
+1. **One source, built by CI.** Widgets stay in `src/pro` and the SPA and cards share them. Nothing is copied by hand.
+2. **Use HA's platform for everything it already does.** HA provides storage, images, cameras, history, more-info, navigation and theming. Write our own code only for HAD's look and composition.
+3. **Pages are views, not dialogs.** A page is a Lovelace view, and a room is a subview with a real URL, so the back button and deep links work.
+4. **Each piece ships as its own release.** Every phase can be installed and used on its own.
+
+## Phase 0: Foundations (do before porting more cards)
+
+Every later card builds on these. Fixing them later means touching every card again.
+
+| # | Work | Why |
+|---|------|-----|
+| 0.1 | **CI release pipeline.** A GitHub Action in this repo runs `build:cards` on a tag `cards-vX.Y.Z` and pushes `dist/` to at-home-cards, then creates a GitHub release there. HACS installs releases. | Removes manual copying. The installed version always matches a commit. |
+| 0.2 | **One shared model store.** Today every card runs `dashboardGraph(hass)` again on every `hass` update, and HA pushes a new `hass` on *any* state change in the house. Compute the graph once per `hass` object in a module-level store and let each card subscribe with a selector (`useSyncExternalStore`, or the zustand already in use). | With 30 or more cards on a view, every state change costs 30 graph resolutions. This is the biggest risk on tablets and phones. Measure it first with the React profiler. |
+| 0.3 | **Settings through HA user data.** Replace the `localStorage` in `cards.tsx` with the `frontend/get_user_data` and `frontend/set_user_data` WebSocket calls (saved per HA user on the server). Keep `localStorage` as a read-once fallback that copies old settings over. | Settings then follow the user to every device and to the Companion app. |
+| 0.4 | **Photos through HA's `image_upload`.** `POST /api/image/upload` and then `/api/image/serve/<id>/<size>`. This is part of `default_config` and HAD already reads `/api/image/serve`. Remove the data-URL path in `runtime.tsx`. | Removes the 5 MB `localStorage` limit and lets photos load on every device. |
+| 0.5 | **Smaller bundle.** Turn off `inlineDynamicImports` and output chunks loaded through `import.meta.url`. HACS serves the whole `dist/` folder. Load leaflet, maplibre, recharts, visx and hls.js only when a card needs them. Add a size check (reuse `scripts/check-bundle-size.cjs`). | Every dashboard load currently parses 3.5 MB, including in the Companion app. |
+| 0.6 | **Test HA instance.** Add a `docker compose` service running `homeassistant/home-assistant` with the `demo` integration, which provides lights, climate, media, covers, cameras and weather. Point Playwright (already set up) at it and run a smoke test per card: renders, opens its sheet, sends one service call. Run it against the current HA release and the beta. | The cards use private HA elements (`ha-camera-stream`, hui internals). The beta run catches HA changes before users hit them. |
+| 0.7 | **Supported HA version.** Keep `hacs.json` `homeassistant` up to date and document the policy (current release and the previous one). | |
+
+## Phase 1: Finish the card catalog
+
+These widgets in `src/pro/widgets` have no card yet: `alarm`, `locks`, `motion`, `safety`, `car`, `energy`, `sensors`, `controls`. Port them in batches the way the existing ones were done (an entry in `cards.tsx`, an editor, size presets, a README section). Order them by which page needs them next (Phase 2).
+
+Each card must meet these rules (add them to the PR template):
+- `setConfig` validates the config and rejects anything unknown. The visual editor and YAML stay equivalent.
+- `getGridOptions` and `getCardSize` give the correct size in Sections and Masonry views.
+- Dark and light mode follow `hass.themes.darkMode`. Neither mode is hard-coded.
+- If the entity is missing or `unavailable`, the card shows that state instead of crashing (the error boundary is per card).
+- When a device does not support a feature, the card hides the matching control.
+- The card is keyboard accessible, and its sheet closes on Escape and on browser back.
+- Wherever HAD has no extra detail to show, the card opens HA's own `hass-more-info` dialog instead of a HAD sheet.
+
+## Phase 2: Pages as native views
+
+**A dashboard strategy** (`strategy: {type: custom:at-home}`) generates the whole dashboard from the area, device and entity registries, the same way HA's default dashboard does. Register `ll-strategy-dashboard-at-home` and one `ll-strategy-view-at-home-<page>` per page. Each view strategy returns a normal Sections view made of At Home cards. Users can choose **Take control** to turn the generated dashboard into editable YAML, so there is no lock-in.
+
+The room page becomes a **subview** per area (`path: room-<area_id>`, `subview: true`, `back_path`). Room tiles call `navigate` to open it instead of `RoomPageDialog`. You get real URLs, the back button, and links you can share.
+
+Pages that are one large composition (the Energy flow, System and Network charts) become **page cards** (`at-home-energy-page-card`, and so on). Their view uses `type: panel` or a single full-width section. This reuses the page component as it is, and the strategy still generates the view.
+
+Port in this order, cheapest and most used first:
+
+| Order | Page | Needs | Notes |
+|---|---|---|---|
+| 1 | Rooms + Room subview | Already ported | Replace the dialog with a subview. This is the pilot for the strategy. |
+| 2 | Overview | Already ported | The strategy picks the widgets the house can use. |
+| 3 | Media, Vacuums | Already ported | |
+| 4 | Security | `alarm`, `locks`, `motion`, `safety` cards | Cameras: see the server-dependencies table. |
+| 5 | Energy | `energy` widget, recorder statistics | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
+| 6 | Health | Recorder | |
+| 7 | Mobility | `car` card | OpenFreeMap tiles load directly in the browser, which is fine. |
+| 8 | Network, System | AdGuard, router, NAS entities | See the server-dependencies table. |
+| 9 | Settings | | Mostly removed (see below). |
+
+### Where each HAD server feature goes
+
+| HAD server feature | Native replacement |
+|---|---|
+| `/api/config`, SSE, backups | Layout: the dashboard's own Lovelace config, which HA saves and syncs across screens. Per-user preferences: `frontend/*_user_data`. Backups: HA's own backups already include dashboards. |
+| `/api/assets`, `/api/image-proxy` | `image_upload` (0.4) and HA's signed image and camera proxy URLs (`auth/sign_path`, `camera_proxy`). |
+| `/api/cameras` (go2rtc) | HA's built-in go2rtc through `camera/webrtc/offer`, or the WebRTC Camera card when it is installed. The cards already prefer these. Drop `useWebRtcCamera`'s HAD path in the card build. |
+| `/api/adguard/stats` | Sensors and switches from HA's AdGuard integration. If the integration lacks a stat HAD shows, drop that stat or move it to Phase 3. |
+| `/api/statistics/*` SQLite | Not needed: the pro UI already reads the recorder. |
+| HAD auth and token handling | Not needed: cards run in the HA session the user is already signed into. |
+
+### What happens to Settings
+
+- Connection and Auth: removed (handled by HA).
+- Layouts: handled by the dashboard and the strategy options.
+- Per-card appearance: the card editors.
+- Cameras: per-card `webrtc` options (already done).
+- General and theme: strategy options, plus HA themes mapped to HAD's CSS variables. Use HAD's palette by default and allow HA's `--primary-color` and friends to override it.
+- Settings that apply to the whole household rather than one user: config at the strategy level. If HA can't store a setting, it waits for Phase 3.
+
+## Phase 3: Optional `at_home` integration (Python, HACS)
+
+Build this only once Phase 2 shows a real gap. It would cover:
+- Settings shared across the household (HA's `Store`) with an admin-only WebSocket API.
+- Loading the card module itself (`add_extra_js_url`), so there is one install with no manual resource step.
+- Creating the At Home dashboard on setup.
+- Data HA doesn't provide, for example AdGuard query breakdowns, exposed as sensors or WebSocket commands.
+
+## Phase 4: Add-on (later)
+
+Package the current HAD SPA plus server as an Ingress add-on for people who want the standalone app. It shares `src/pro` with the cards, so it costs almost nothing extra once the cards exist.
+
+## What stays the same during the migration
+
+- The standalone HAD app keeps working and keeps sharing `src/pro`. Every widget change has to work in both places, so each card PR runs `npm run lint && npm test && npm run build:cards`.
+- `runtime.tsx` aliases are the seam between the two hosts. Add new host differences there instead of adding `if (isLovelace)` branches inside widgets.
+
+## Risks
+
+- **Private HA frontend APIs** (`ha-camera-stream`, more-info internals, Lit context forwarding in `cards.tsx`) can break on any HA release. The beta run from 0.6 is the safety net.
+- **React inside many shadow roots.** Portals, focus traps and react-aria overlays already need the portal layer workaround. Every new overlay type needs testing inside the Companion app, not just desktop Chrome.
+- **Performance on wall tablets.** 0.2 and 0.5 address this. Budget: a view with 30 cards renders smoothly on an older Fire tablet or iPad.
+- **Two hosts, one widget set.** Keep host-specific code in `packages/lovelace-cards`. Watch for widgets that start calling the HAD server directly.
+
+## Next three concrete steps
+
+1. 0.1 CI release pipeline.
+2. 0.2 shared store, with a before and after profiler measurement on a view of 30 cards.
+3. Rooms strategy pilot: `custom:at-home` generates a Rooms view and one subview per area, replacing `RoomPageDialog`.

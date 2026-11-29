@@ -1219,13 +1219,13 @@
 .pro[data-page='system'] { --pro-h: 235; --pro-c: 0.14; }
 .pro[data-page='network'] { --pro-h: 285; --pro-c: 0.14; }
 .pro[data-page='health'] { --pro-h: 15; --pro-c: 0.17; }
-/* Owner, 2026-11-28: the accent tint looks wrong as a card background on System and Network; their
+/* Owner, 2026-11-28: the accent tint looks wrong as a card background on System and Network (and Settings, 2026-11-29); their
  * soft tiles are neutral (the accent stays on controls and charts). */
-.pro:is([data-page='system'], [data-page='network']) .pro-soft {
+.pro:is([data-page='system'], [data-page='network'], [data-page='settings']) .pro-soft {
   background: color-mix(in oklab, var(--foreground) 5%, transparent);
   color: inherit;
 }
-.dark .pro:is([data-page='system'], [data-page='network']) .pro-soft,
-.pro.dark:is([data-page='system'], [data-page='network']) .pro-soft {
+.dark .pro:is([data-page='system'], [data-page='network'], [data-page='settings']) .pro-soft,
+.pro.dark:is([data-page='system'], [data-page='network'], [data-page='settings']) .pro-soft {
   background: color-mix(in oklab, var(--foreground) 7%, transparent);
 }
