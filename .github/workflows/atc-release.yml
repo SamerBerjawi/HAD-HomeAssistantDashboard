@@ -1,0 +1,48 @@
+name: At Home Cards release
+# Push a tag cards-vX.Y.Z here to publish vX.Y.Z to SamerBerjawi/at-home-cards (what HACS installs).
+# Needs secret ATC_RELEASE_TOKEN: a fine-grained token with Contents read/write on at-home-cards only.
+on:
+  push:
+    tags: ['cards-v*.*.*']
+permissions:
+  contents: read
+concurrency:
+  group: atc-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.ATC_RELEASE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:cards
+      - uses: actions/checkout@v4
+        with:
+          repository: SamerBerjawi/at-home-cards
+          token: ${{ secrets.ATC_RELEASE_TOKEN }}
+          path: atc
+      - name: Publish to at-home-cards
+        working-directory: atc
+        run: |
+          version="${VERSION#cards-}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            echo "::error::$version already exists in at-home-cards"; exit 1
+          fi
+          cp ../build/at-home-cards/at-home-cards.js dist/at-home-cards.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/at-home-cards.js
+          git commit --allow-empty -m "Release $version" -m "Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
+          git tag "$version"
+          git push origin HEAD "refs/tags/$version"
+          gh release create "$version" dist/at-home-cards.js -R SamerBerjawi/at-home-cards \
+            --title "$version" --notes "Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA}"
