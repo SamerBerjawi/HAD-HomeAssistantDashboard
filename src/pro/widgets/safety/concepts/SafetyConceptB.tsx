@@ -48,7 +48,7 @@ export default function SafetyConceptB({ model: m, size, onOpenDetails }: Design
           {!alert ? <HugeiconsIcon icon={CheckmarkCircle02Icon} size={22} className="mb-1 text-white/85" /> : null}
           <p className={cn('font-semibold leading-tight', alert ? (size === 's' ? 'text-xl' : 'text-[26px]') : 'text-xl')}>{alert ? `${m.badgeText}!` : 'All clear'}</p>
           <p className="mt-0.5 line-clamp-2 text-xs text-white/85">
-            {alert ? `${first.shortName}, ${first.roomName} · ${sinceShort(first.lastChangedAt)}` : `${m.totalCount} sensors watching${offline ? ` · ${offline} offline` : ''}`}
+            {alert ? `${first.shortName}, ${first.roomName} · ${sinceShort(first.lastChangedAt)}` : `${m.totalCount} ${m.totalCount === 1 ? 'sensor' : 'sensors'} watching${offline ? ` · ${offline} offline` : ''}`}
           </p>
         </div>
         {size === 't' || size === 'l' ? (

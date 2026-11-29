@@ -21,6 +21,7 @@ export const CARDS: Record<string, string | null> = {
   'light-entity': 'light', 'fan-entity': 'fan',
   people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, openings: null,
   weather: null, thermostat: null, media: null, vacuums: null, cameras: null,
+  alarm: null, locks: null, motion: null, safety: null,
 };
 
 type Tokens = { access_token: string; refresh_token: string; expires_in: number; token_type: string };

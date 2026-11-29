@@ -73,3 +73,14 @@ test('the at-home strategy opens a room as a subview and goes back', async () =>
   await expect(page.locator('hui-error-card')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Tailwind utilities that need @property work inside the shadow roots', async () => {
+  await page.goto(`/${DASHBOARD}/cards`);
+  const locks = card('locks');
+  await expect(locks).toBeVisible({ timeout: 30_000 });
+  // Unregistered, --tw-translate-x is empty and the whole translate falls back to none.
+  await expect.poll(() => locks.evaluate((e) => {
+    const knob = e.shadowRoot?.querySelector('[class*="-translate-y-1/2"]');
+    return knob ? getComputedStyle(knob).translate : 'missing';
+  })).toBe('0px -50%');
+});

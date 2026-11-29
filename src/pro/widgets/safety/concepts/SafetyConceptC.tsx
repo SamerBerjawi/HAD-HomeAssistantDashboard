@@ -55,7 +55,7 @@ export default function SafetyConceptC({ model: m, size, onOpenDetails }: Design
       <div className="flex h-full min-h-0 flex-col gap-2 p-3.5">
         <div className="min-w-0 pr-8">
           <p className={cn('line-clamp-2 text-base font-semibold leading-tight', alert && 'text-danger')}>{alert ? `${m.badgeText} detected` : 'All clear'}</p>
-          {size !== 's' ? <p className="truncate text-xs text-muted">{alert ? m.detailText : `${m.totalCount} sensors watching`}</p> : null}
+          {size !== 's' ? <p className="truncate text-xs text-muted">{alert ? m.detailText : `${m.totalCount} ${m.totalCount === 1 ? 'sensor' : 'sensors'} watching`}</p> : null}
         </div>
         <div className="mt-auto grid justify-items-center gap-x-1.5 gap-y-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {m.items.slice(0, max).map((i) => (

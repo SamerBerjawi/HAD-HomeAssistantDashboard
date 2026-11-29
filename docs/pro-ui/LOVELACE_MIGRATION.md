@@ -34,7 +34,7 @@ Every later card builds on these. Fixing them later means touching every card ag
 
 ## Phase 1: Finish the card catalog
 
-These widgets in `src/pro/widgets` have no card yet: `alarm`, `locks`, `motion`, `safety`, `car`, `energy`, `sensors`, `controls`. Port them in batches the way the existing ones were done (an entry in `cards.tsx`, an editor, size presets, a README section). Order them by which page needs them next (Phase 2).
+These widgets in `src/pro/widgets` have no card yet: `car`, `energy`, `sensors`, `controls`. The Security batch (`alarm`, `locks`, `motion`, `safety`) shipped on 29 Nov 2026; it also fixed Tailwind's `@property`-based utilities (translate, shadow, ring), which had silently failed inside every card's shadow root until the rules were registered on the document. Port them in batches the way the existing ones were done (an entry in `cards.tsx`, an editor, size presets, a README section). Order them by which page needs them next (Phase 2).
 
 Each card must meet these rules (add them to the PR template):
 - `setConfig` validates the config and rejects anything unknown. The visual editor and YAML stay equivalent.
@@ -120,5 +120,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 1: port the `alarm`, `locks`, `motion` and `safety` cards, which the Security page needs.
-3. Phase 2, order 2: the Overview view strategy, which picks the widgets the house can use.
+2. Phase 2, order 2: the Overview view strategy, which picks the widgets the house can use.
+3. Phase 1: port the remaining `car`, `energy`, `sensors` and `controls` cards, ordered by the next page that needs them.

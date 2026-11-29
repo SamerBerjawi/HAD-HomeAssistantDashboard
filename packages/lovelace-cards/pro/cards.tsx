@@ -31,6 +31,10 @@ import {thermostatWidget} from '../../../src/pro/widgets/thermostat';
 import {mediaWidget} from '../../../src/pro/widgets/media';
 import {vacuumsWidget} from '../../../src/pro/widgets/vacuums';
 import {camerasWidget} from '../../../src/pro/widgets/cameras';
+import {alarmWidget} from '../../../src/pro/widgets/alarm';
+import {locksWidget} from '../../../src/pro/widgets/locks';
+import {motionWidget} from '../../../src/pro/widgets/motion';
+import {safetyWidget} from '../../../src/pro/widgets/safety';
 
 
 enableShadowDOM();
@@ -50,6 +54,8 @@ const entries=[
   ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
   ['weather','Weather','weather',weatherWidget],['thermostat','Thermostat','climate',thermostatWidget],
   ['media','Media','media_player',mediaWidget],['vacuums','Vacuums','vacuum',vacuumsWidget],['cameras','Cameras','camera',camerasWidget],
+  ['alarm','Alarm','alarm_control_panel',alarmWidget],['locks','Locks','lock',locksWidget],
+  ['motion','Motion','binary_sensor',motionWidget],['safety','Safety','binary_sensor',safetyWidget],
 ] as const;
 type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
@@ -120,6 +126,11 @@ document.fonts.add(font);
 void font.load().catch(()=>{});
 const sheet=new CSSStyleSheet();
 sheet.replaceSync(styles.replaceAll(':root',':host')+'\n'+mapStyles+'\n'+roomStyles+'\n:host{display:block;height:100%;min-width:0}.ahc-mount{height:100%;min-height:0;background:transparent}');
+// @property only registers from document styles, not shadow roots; without it Tailwind's translate,
+// shadow and ring utilities resolve to nothing inside the cards.
+const properties=new CSSStyleSheet();
+properties.replaceSync((styles.match(/@property\s[^{]+\{[^}]*\}/g) ?? []).join('\n'));
+document.adoptedStyleSheets=[...document.adoptedStyleSheets,properties];
 const picker=(window as Window & {customCards?:{type:string;name:string;description:string;preview:boolean}[]}).customCards??=[];
 for(const [id,label,domain,definition] of entries){
   const type='at-home-'+id+'-card';
