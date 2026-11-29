@@ -1,0 +1,17 @@
+# Throwaway Home Assistant for the At Home Cards smoke test (npm run test:ha). Never point it at a real config.
+default_config:
+demo:
+homeassistant:
+  name: At Home test
+  unit_system: metric
+  time_zone: UTC
+  country: BE
+  currency: EUR
+logger:
+  default: warning
+# The demo has no scenes; one gives the scene cards something to show.
+scene:
+  - name: Movie night
+    entities:
+      light.bed_light: 'off'
+      light.kitchen_lights: 'on'

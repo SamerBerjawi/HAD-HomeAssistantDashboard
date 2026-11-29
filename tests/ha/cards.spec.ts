@@ -1,0 +1,58 @@
+import fs from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { CARDS, DASHBOARD } from './setup';
+
+// One page for the whole run: loading HA per card would dominate the time.
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+const errors: string[] = [];
+const setup = () => JSON.parse(fs.readFileSync('test-results/ha-dashboard.json', 'utf8')) as { entities: Record<string, string | null> };
+const card = (id: string) => page.locator(`at-home-${id}-card`);
+
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && /at-home|atc/i.test(m.text() + (m.location().url ?? ''))) errors.push(m.text()); });
+  await page.goto(`/${DASHBOARD}/cards`);
+  await expect(card('lighting')).toBeVisible({ timeout: 30_000 });
+});
+test.afterAll(() => page.close());
+
+test('the dashboard has every card the bundle registers', async () => {
+  const registered = await page.evaluate(() => ((window as unknown as { customCards?: { type: string }[] }).customCards ?? []).map((c) => c.type).filter((t) => t.startsWith('at-home-')));
+  expect(registered.sort()).toEqual(Object.keys(CARDS).map((id) => `at-home-${id}-card`).sort());
+});
+
+for (const [id, domain] of Object.entries(CARDS)) {
+  test(`${id} renders and its sheet opens`, async () => {
+    test.skip(!!domain && !setup().entities[id], `the demo has no ${domain} entity`);
+    const el = card(id);
+    await el.scrollIntoViewIfNeeded();
+    await expect(el).toBeVisible();
+    await expect.poll(() => el.evaluate((e) => e.shadowRoot?.textContent?.trim().length ?? 0)).toBeGreaterThan(0);
+    await expect(page.locator('hui-error-card')).toHaveCount(0);
+    const details = el.getByRole('button', { name: /^Open .* details$/ });
+    if (await details.count()) {
+      await details.first().click();
+      await expect(page.getByRole('dialog').first()).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+const lightStates = () => page.evaluate(() => Object.values((document.querySelector('home-assistant') as unknown as { hass: { states: Record<string, { entity_id: string; state: string }> } }).hass.states)
+  .filter((s) => s.entity_id.startsWith('light.')).map((s) => s.state));
+
+test('a tap sends a real service call', async () => {
+  const lighting = card('lighting');
+  await lighting.scrollIntoViewIfNeeded();
+  const all = lighting.getByRole('button', { name: /^All (on|off)$/ });
+  const target = (await all.textContent())?.includes('off') ? 'off' : 'on';
+  await all.click();
+  // hass.states only changes once HA reports it: the demo lights really switch, so this proves the call reached HA.
+  expect((await lightStates()).length).toBeGreaterThan(0);
+  await expect.poll(async () => (await lightStates()).every((s) => s === target), { timeout: 10_000 }).toBe(true);
+  expect(errors).toEqual([]);
+});
