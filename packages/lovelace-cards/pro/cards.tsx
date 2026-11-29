@@ -1,6 +1,6 @@
-import {mergeConfig,mergeDelta} from '@/services/configMerge';
 import {RoomPageDialog} from './room-page';
 import {usePredictedStates} from './optimistic';
+import {useCardSettings} from './settings';
 import {EntityCard, entityDomains, type EntityOptions} from './entity';
 import roomStyles from './room.css?inline';
 import {RoomCard} from './room';
@@ -9,7 +9,7 @@ import {enableShadowDOM} from 'react-stately/private/flags/flags';
 import React,{Suspense,useState,useMemo,useEffect} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {UNSAFE_PortalProvider} from 'react-aria';
-import {Runtime,DEFAULT_USER_CONFIG,type Hass} from './runtime';
+import {Runtime,type Hass} from './runtime';
 import {setConnection} from './request';
 import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
 import {dashboardGraph} from './graph';
@@ -31,7 +31,6 @@ import {mediaWidget} from '../../../src/pro/widgets/media';
 import {vacuumsWidget} from '../../../src/pro/widgets/vacuums';
 import {camerasWidget} from '../../../src/pro/widgets/cameras';
 
-import type {UserDashboardConfig} from '@/types/userConfig';
 
 enableShadowDOM();
 
@@ -84,8 +83,7 @@ function Host({room,widget,domain,hass,config,portal}:{room:boolean;widget:Widge
   const predictedStates = usePredictedStates(hass);
   const closeRoom = () => setSheet(sheet?.back ?? null);
   const [station,setStation]=useState<string|null>(null);
-  const prefKey='atc.pro.preferences.'+(hass.user?.id ?? 'local');
-  const [prefs,setPrefs]=useState<UserDashboardConfig>(()=>{try{return mergeConfig(DEFAULT_USER_CONFIG,JSON.parse(localStorage.getItem(prefKey)||'{}'));}catch{return DEFAULT_USER_CONFIG;}});
+  const [prefs,updateConfig]=useCardSettings(hass);
   const [error,report]=useState('');
   const forecasts=useForecast(hass,domain,config.entities);
   const store=useMemo(()=>{
@@ -105,12 +103,7 @@ function Host({room,widget,domain,hass,config,portal}:{room:boolean;widget:Widge
     }
     return {...graph,domainGroups,resolvedAreas,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
   },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain]);
-  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig:patch=>setPrefs(prev=>{
-    const changes=typeof patch==='function'?patch(prev):patch;
-    const next=mergeConfig(DEFAULT_USER_CONFIG,mergeDelta(prev,changes));
-    try{localStorage.setItem(prefKey,JSON.stringify({rooms:next.rooms,preferences:next.preferences,entities:next.entities}));}catch{}
-    return next;
-  })}}><UNSAFE_PortalProvider getContainer={()=>portal}>
+  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
     {widget ? <Widget room={room} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
     {sheet?.room && sheet.id && <RoomPageDialog area={sheet.id} onClose={closeRoom}/>}
     {error && <button role="alert" onClick={()=>report('')}>{error}</button>}
