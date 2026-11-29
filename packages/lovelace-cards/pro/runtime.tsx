@@ -14,6 +14,7 @@ export interface Hass {
   entities?: Record<string,HAEntityRegistryEntry & { hidden?: boolean }>;
   themes?: {darkMode?:boolean};
   callWS<T>(message: Record<string,unknown>):Promise<T>;
+  fetchWithAuth?(path:string, init?:RequestInit):Promise<Response>;
   connection?: {subscribeMessage<T>(callback:(data:T)=>void,message:Record<string,unknown>):Promise<()=>void>};
   callService(domain:string,service:string,data:Record<string,unknown>,target?:Record<string,unknown>):Promise<unknown>;
 }
@@ -33,18 +34,23 @@ export function useRuntime() {
 }
 export function useAutoLayoutStore<T>(select:(state:ModelStore)=>T) {return select(useRuntime().store);}
 const ignore = () => {};
-async function uploadRoomPhoto(file: File) {
+// Photos go to HA's image_upload (part of default_config), so they load on every device and stay out of user data.
+export async function uploadPhoto(hass: Hass, fileOrDataUrl: File | string) {
+  const file = typeof fileOrDataUrl === 'string' ? await (await fetch(fileOrDataUrl)).blob() : fileOrDataUrl;
   if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 5_000_000) throw Error('Unsupported photo');
-  return await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
+  if (!hass.fetchWithAuth) throw Error('Photo upload needs Home Assistant');
+  const body = new FormData();
+  body.append('file', file, file instanceof File ? file.name : 'photo');
+  const response = await hass.fetchWithAuth('/api/image/upload', {method:'POST', body});
+  if (!response.ok) throw Error('Home Assistant refused the photo ('+response.status+')');
+  const {id} = await response.json() as {id?: string};
+  if (!id) throw Error('Home Assistant returned no image id');
+  // 512 is the size HA's own area and person pictures use.
+  return '/api/image/serve/'+encodeURIComponent(id)+'/512x512';
 }
 export function useUserConfig() {
   const runtime = useRuntime();
-  return {...runtime, setDragActive:ignore, uploadVehicleAsset:uploadRoomPhoto, currentUser:runtime.hass.user};
+  return {...runtime, setDragActive:ignore, uploadVehicleAsset:(file: File | string) => uploadPhoto(runtime.hass, file), currentUser:runtime.hass.user};
 }
 export function useLayoutScope() {
   const {config,updateConfig}=useRuntime();
