@@ -12,14 +12,14 @@ describe('custom:at-home dashboard strategy', () => {
   };
 
   it('groups rooms by floor level, then other areas, and drops empty floors', () => {
-    const [rooms] = generateDashboard(hass).views as { sections: { cards: { heading?: string; area?: string }[] }[] }[];
+    const [, rooms] = generateDashboard(hass).views as { sections: { cards: { heading?: string; area?: string }[] }[] }[];
     expect(rooms.sections.map((s) => [s.cards[0].heading, ...s.cards.slice(1).map((c) => c.area)])).toEqual([
       ['Ground', 'kitchen', 'living'], ['Upstairs', 'bed'], ['Other areas', 'garden'],
     ]);
   });
 
   it('adds a room page subview per area that room tiles navigate to', () => {
-    const [rooms, ...subviews] = generateDashboard(hass).views as Record<string, unknown>[];
+    const [, rooms, ...subviews] = generateDashboard(hass).views as Record<string, unknown>[];
     expect(rooms.path).toBe('rooms');
     expect(subviews.map((v) => [v.path, v.subview])).toEqual([['room-bed', true], ['room-garden', true], ['room-kitchen', true], ['room-living', true]]);
     expect(subviews[0].cards).toEqual([{ type: 'custom:at-home-room-page-card', area: 'bed', room_navigation: 'subview' }]);
@@ -27,7 +27,27 @@ describe('custom:at-home dashboard strategy', () => {
   });
 
   it('titles the only section Rooms when there are no floors', () => {
-    const [rooms] = generateDashboard({ areas: hass.areas }).views as { sections: { cards: { heading?: string }[] }[] }[];
+    const [, rooms] = generateDashboard({ areas: hass.areas }).views as { sections: { cards: { heading?: string }[] }[] }[];
     expect(rooms.sections.map((s) => s.cards[0].heading)).toEqual(['Rooms']);
+  });
+
+  it('builds an Overview of only the cards the house can use, in HAD section order', () => {
+    const states = Object.fromEntries([
+      ['light.desk', {}], ['lock.front', {}], ['climate.hall', {}],
+      ['binary_sensor.hall_motion', { device_class: 'motion' }], ['binary_sensor.door', { device_class: 'door' }],
+      ['binary_sensor.plug_update', { device_class: 'update' }], ['vacuum.hidden', {}], ['camera.diag', {}],
+    ].map(([id, attributes]) => [id, { entity_id: id, attributes }]));
+    const entities = { 'vacuum.hidden': { hidden: true }, 'camera.diag': { entity_category: 'diagnostic' } };
+    const [overview] = generateDashboard({ ...hass, states, entities }).views as { path: string; sections: { cards: { type: string; heading?: string; room_navigation?: string }[] }[] }[];
+    expect(overview.path).toBe('home');
+    expect(overview.sections.map((s) => [s.cards[0].heading, ...s.cards.slice(1).map((c) => c.type.replace(/^custom:at-home-|-card$/g, ''))])).toEqual([
+      ['Rooms', 'areas'], ['Climate', 'thermostat'], ['Lights', 'lighting'], ['Security', 'locks', 'motion'], ['Doors & windows', 'openings'],
+    ]);
+    expect(overview.sections[0].cards[1].room_navigation).toBe('subview');
+  });
+
+  it('leaves Rooms out of the Overview when there are no areas', () => {
+    const [overview] = generateDashboard({ states: { 'light.a': { entity_id: 'light.a', attributes: {} } } }).views as { sections: { cards: { heading?: string }[] }[] }[];
+    expect(overview.sections.map((s) => s.cards[0].heading)).toEqual(['Lights']);
   });
 });

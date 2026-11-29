@@ -55,12 +55,14 @@ Pages that are one large composition (the Energy flow, System and Network charts
 
 **Rooms pilot (done 29 Nov 2026).** `pro/strategy.ts` registers `ll-strategy-dashboard-at-home`. It generates a Rooms view (sections view, one section per floor by level, then "Other areas") of room tiles, plus one `type: panel` subview per area (`path: room-<area_id>`) holding the new `at-home-room-page-card`. Cards with `room_navigation: subview` navigate to `room-<area_id>` on the current dashboard instead of opening `RoomPageDialog`; the default stays the dialog, so existing hand-built dashboards keep working. The HA smoke test covers it (`at-home-rooms` dashboard: open a tile, land on the subview, go back). Not done yet: per-page view strategies (`ll-strategy-view-at-home-<page>`), `back_path`, strategy options (hide areas, order), and hiding areas with no devices. The room page's own "All rooms" button uses `history.back()`, which leaves HA if the subview was opened from a pasted link.
 
+**Overview (done 29 Nov 2026).** The strategy's first view (`path: home`) is a sections view in HAD's section order and labels (`DEFAULT_OVERVIEW_SECTION_ORDER`). It adds a card only when the house has a visible, non-diagnostic entity it can show: the domain for most cards, the device class for Motion, Safety and Doors & windows. Rooms holds the Areas card with `room_navigation: subview`, so a room opens its subview. Empty sections are dropped. Not done yet: Energy and Car (no card yet), HAD's saved per-device layout, sizes and hidden widgets. The device-class match can miss a sensor the widget would find by name.
+
 Port in this order, cheapest and most used first:
 
 | Order | Page | Needs | Notes |
 |---|---|---|---|
 | 1 | Rooms + Room subview | **Done (pilot)** | See "Rooms pilot" below. |
-| 2 | Overview | Already ported | The strategy picks the widgets the house can use. |
+| 2 | Overview | **Done** | See "Overview" below. |
 | 3 | Media, Vacuums | Already ported | |
 | 4 | Security | `alarm`, `locks`, `motion`, `safety` cards | Cameras: see the server-dependencies table. |
 | 5 | Energy | `energy` widget, recorder statistics | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
@@ -120,5 +122,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 2, order 2: the Overview view strategy, which picks the widgets the house can use.
+2. Phase 2, order 3: Media and Vacuums views in the strategy (their cards exist).
 3. Phase 1: port the remaining `car`, `energy`, `sensors` and `controls` cards, ordered by the next page that needs them.

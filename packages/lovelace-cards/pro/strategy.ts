@@ -1,10 +1,45 @@
 /**
- * Dashboard strategy `custom:at-home`: a Rooms view with one section per floor, and a subview per
- * area holding its room page, so opening a room is a real HA navigation instead of a dialog.
+ * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
+ * with one section per floor, and a subview per area holding its room page, so opening a room is
+ * a real HA navigation instead of a dialog.
  */
+import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
+import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from '../../../src/pro/lib/overviewSections';
+
 type Area = { area_id: string; name: string; floor_id?: string | null };
 type Floor = { floor_id: string; name: string; level?: number | null };
-type StrategyHass = { areas?: Record<string, Area>; floors?: Record<string, Floor> };
+type State = { entity_id: string; attributes: { device_class?: string } };
+type StrategyHass = {
+  areas?: Record<string, Area>; floors?: Record<string, Floor>; states?: Record<string, State>;
+  entities?: Record<string, { hidden?: boolean; entity_category?: string | null }>;
+};
+
+const domain = (...domains: string[]) => (s: State) => domains.includes(s.entity_id.split('.')[0]);
+const sensor = (classes: Set<string>) => (s: State) => s.entity_id.startsWith('binary_sensor.') && classes.has(s.attributes.device_class ?? '');
+
+// Overview cards in HAD's section order (energy and car have no card yet), with what makes one useful.
+// shortcut: motion/safety/openings match by device class only, while the widgets also match by name; fine until a user misses one.
+const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => boolean][] = [
+  ['weather', 'climate', domain('weather')], ['thermostat', 'climate', domain('climate')], ['fans', 'climate', domain('fan')],
+  ['people', 'people', domain('person')],
+  ['lighting', 'lights', domain('light')], ['scenes', 'lights', domain('scene')],
+  ['switches', 'switches', domain('switch')],
+  ['alarm', 'security', domain('alarm_control_panel')], ['locks', 'security', domain('lock')],
+  ['motion', 'security', sensor(MOTION_CLASSES)], ['safety', 'security', sensor(SAFETY_CLASSES)],
+  ['cameras', 'cameras', domain('camera')], ['openings', 'openings', sensor(OPENING_CLASSES)],
+  ['media', 'media', domain('media_player')], ['vacuums', 'vacuums', domain('vacuum')],
+];
+
+function overviewSections(hass: StrategyHass, areas: Area[]) {
+  const states = Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
+  const cards = OVERVIEW.filter(([, , uses]) => states.some(uses));
+  return DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => {
+    const members = id === 'rooms'
+      ? (areas.length ? [{ type: 'custom:at-home-areas-card', room_navigation: 'subview' }] : [])
+      : cards.filter(([, section]) => section === id).map(([card]) => ({ type: `custom:at-home-${card}-card` }));
+    return { type: 'grid', cards: [{ type: 'heading', heading: OVERVIEW_SECTION_LABELS[id] }, ...members] };
+  }).filter((s) => s.cards.length > 1);
+}
 
 export function generateDashboard(hass: StrategyHass) {
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
@@ -17,6 +52,7 @@ export function generateDashboard(hass: StrategyHass) {
   if (loose.length) sections.push(section(floors.length ? 'Other areas' : 'Rooms', loose));
   return {
     views: [
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(hass, areas) },
       { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
