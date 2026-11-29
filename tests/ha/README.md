@@ -1,6 +1,6 @@
 # At Home Cards smoke test in Home Assistant
 
-Runs every At Home card inside a real Home Assistant with the `demo` integration: each card renders without errors, its sheet opens and closes, and one tap reaches HA. CI runs it on the current HA release and the beta (`.github/workflows/atc-ha-smoke.yml`).
+Runs every At Home card inside a real Home Assistant with the `demo` integration: each card renders without errors, its sheet opens and closes, and one tap reaches HA. CI runs it on the current HA release and the beta (`.github/workflows/ahc-ha-smoke.yml`).
 
 ```bash
 npm run build:cards

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetCardSettings, useCardSettings, USER_DATA_KEY } from '../../packages/lovelace-cards/pro/settings';
 import type { Hass } from '../../packages/lovelace-cards/pro/runtime';
 
-const local = 'atc.pro.preferences.u1';
+const local = 'ahc.pro.preferences.u1';
 function hassWith(stored: unknown, fail = false) {
   const calls: Record<string, unknown>[] = [];
   const hass = {
@@ -29,8 +29,8 @@ describe('card settings in HA user data', () => {
     await waitFor(() => expect(result.current[0].preferences?.clockFormat).toBe('12h'));
   });
 
-  it('copies old localStorage settings to HA once', async () => {
-    localStorage.setItem(local, JSON.stringify({ preferences: { clockFormat: '12h' } }));
+  it('copies old localStorage settings to HA once, including the pre-AHC key', async () => {
+    localStorage.setItem('atc.pro.preferences.u1', JSON.stringify({ preferences: { clockFormat: '12h' } }));
     const { hass, calls } = hassWith(null);
     const { result } = renderHook(() => useCardSettings(hass));
     expect(result.current[0].preferences?.clockFormat).toBe('12h');

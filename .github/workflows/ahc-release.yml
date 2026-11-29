@@ -1,20 +1,20 @@
 name: At Home Cards release
 # Push a tag cards-vX.Y.Z here to publish vX.Y.Z to SamerBerjawi/at-home-cards (what HACS installs).
-# Needs secret ATC_RELEASE_TOKEN: a fine-grained token with Contents read/write on at-home-cards only.
+# Needs secret AHC_RELEASE_TOKEN: a fine-grained token with Contents read/write on at-home-cards only.
 on:
   push:
     tags: ['cards-v*.*.*']
 permissions:
   contents: read
 concurrency:
-  group: atc-release
+  group: ahc-release
   cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ github.ref_name }}
-      GH_TOKEN: ${{ secrets.ATC_RELEASE_TOKEN }}
+      GH_TOKEN: ${{ secrets.AHC_RELEASE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SamerBerjawi/at-home-cards
-          token: ${{ secrets.ATC_RELEASE_TOKEN }}
+          token: ${{ secrets.AHC_RELEASE_TOKEN }}
           path: atc
       - name: Publish to at-home-cards
         working-directory: atc

@@ -115,6 +115,6 @@ Package the current HAD SPA plus server as an Ingress add-on for people who want
 
 Phase 0 is done (29 Nov 2026).
 
-1. Cut the first release with the new pipeline: add the `ATC_RELEASE_TOKEN` secret, push a `cards-v` tag, and install it through HACS on a test HA. Neither the release workflow nor a chunked HACS install has run yet.
+1. Cut the first release with the new pipeline: add the `AHC_RELEASE_TOKEN` secret, push a `cards-v` tag, and install it through HACS on a test HA. Neither the release workflow nor a chunked HACS install has run yet.
 2. Rooms strategy pilot: `custom:at-home` generates a Rooms view and one subview per area, replacing `RoomPageDialog`.
 3. Phase 1: port the `alarm`, `locks`, `motion` and `safety` cards, which the Security page needs.

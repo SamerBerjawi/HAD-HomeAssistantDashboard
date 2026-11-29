@@ -113,7 +113,7 @@ const font=new FontFace('Plus Jakarta Sans Variable','url('+fontUrl+')',{weight:
 document.fonts.add(font);
 void font.load().catch(()=>{});
 const sheet=new CSSStyleSheet();
-sheet.replaceSync(styles.replaceAll(':root',':host')+'\n'+mapStyles+'\n'+roomStyles+'\n:host{display:block;height:100%;min-width:0}.atc-mount{height:100%;min-height:0;background:transparent}');
+sheet.replaceSync(styles.replaceAll(':root',':host')+'\n'+mapStyles+'\n'+roomStyles+'\n:host{display:block;height:100%;min-width:0}.ahc-mount{height:100%;min-height:0;background:transparent}');
 const picker=(window as Window & {customCards?:{type:string;name:string;description:string;preview:boolean}[]}).customCards??=[];
 for(const [id,label,domain,definition] of entries){
   const type='at-home-'+id+'-card';
@@ -162,7 +162,7 @@ for(const [id,label,domain,definition] of entries){
     disconnectedCallback(){this.root?.unmount();this.root=undefined;this.layer.remove();}
     private render(){if(!this.api||!this.config||!this.root)return;
       const dark=this.api.themes?.darkMode??matchMedia('(prefers-color-scheme: dark)').matches;
-      this.mount.className=(dark?'dark ':'')+'pro atc-mount flex flex-col';
+      this.mount.className=(dark?'dark ':'')+'pro ahc-mount flex flex-col';
       this.portal.className=(dark?'dark ':'')+'pro';
       this.mount.dataset.page=id==='room' || !definition ? 'rooms' : 'overview';
       this.portal.dataset.page=definition?'overview':'rooms';

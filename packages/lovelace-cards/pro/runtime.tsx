@@ -29,7 +29,7 @@ export const Runtime = createContext<{
 } | null>(null);
 export function useRuntime() {
   const value=useContext(Runtime);
-  if (!value) throw Error('Missing ATC widget context');
+  if (!value) throw Error('Missing AHC widget context');
   return value;
 }
 export function useAutoLayoutStore<T>(select:(state:ModelStore)=>T) {return select(useRuntime().store);}

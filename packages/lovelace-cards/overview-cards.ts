@@ -128,7 +128,7 @@ function cardFor(def: Definition) {
     private readonly sheet = new OverviewSheet(def);
     constructor() {
       super();
-      this.card.className='atc-overview';
+      this.card.className='ahc-overview';
       this.card.style.setProperty('--tone',def.color);
       this.content.className='content';
       this.card.append(this.content,expandButton(def.title,()=>this.sheet.open()));

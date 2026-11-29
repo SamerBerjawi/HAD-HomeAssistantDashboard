@@ -11,7 +11,7 @@ ha-card {
   box-sizing: border-box;
   container-type: inline-size;
   overflow: auto;
-  background: var(--atc-presence-glow, none),
+  background: var(--ahc-presence-glow, none),
     color-mix(in srgb, var(--card-background-color, #fbf5ef) 82%, transparent);
   backdrop-filter: blur(10px);
 }
@@ -231,8 +231,8 @@ ha-card.lighting { color: white; background: radial-gradient(ellipse at 15% 0%, 
   .summary { font-size:12px; }
 }
 
-.atc-overview { background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 38%,var(--card-background-color,#24242a)),var(--card-background-color,#24242a)); }
-.atc-overview .content { height:100%; box-sizing:border-box; }
-.atc-overview h2 { margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:clamp(1rem,8cqi,1.7rem); }
-.atc-overview ha-icon { color:color-mix(in srgb,var(--tone),currentColor); }
+.ahc-overview { background:linear-gradient(145deg,color-mix(in srgb,var(--tone) 38%,var(--card-background-color,#24242a)),var(--card-background-color,#24242a)); }
+.ahc-overview .content { height:100%; box-sizing:border-box; }
+.ahc-overview h2 { margin:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:clamp(1rem,8cqi,1.7rem); }
+.ahc-overview ha-icon { color:color-mix(in srgb,var(--tone),currentColor); }
 .overview-pick { align-self:start; max-width:100%; margin-top:auto; border:0; border-radius:14px; padding:6px 10px; color:inherit; background:#8882; font:inherit; cursor:pointer; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

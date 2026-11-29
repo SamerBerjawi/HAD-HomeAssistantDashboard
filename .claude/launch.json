@@ -20,10 +20,10 @@
       "port": 3000
     },
     {
-      "name": "atc-parity",
+      "name": "ahc-parity",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "build/atc-parity/serve.mjs"
+        "build/ahc-parity/serve.mjs"
       ],
       "port": 4180
     }

@@ -10,12 +10,14 @@ type Store = { value: UserDashboardConfig; edited: boolean; listeners: Set<() =>
 
 const stores = new Map<string, Store>();
 const saved = (c: UserDashboardConfig) => ({ rooms: c.rooms, preferences: c.preferences, entities: c.entities });
-const localKey = (user: string) => 'atc.pro.preferences.' + user;
-// Set while localStorage holds changes HA did not accept (offline, or too large until photos move to image_upload).
+const localKey = (user: string) => 'ahc.pro.preferences.' + user;
+// Releases up to v0.2.20 saved settings under the old ATC prefix; still read it so nobody loses them.
+const legacyKey = (user: string) => 'atc.pro.preferences.' + user;
+// Set while localStorage holds changes HA did not accept (offline, or too large).
 const unsyncedKey = (user: string) => localKey(user) + '.unsynced';
 
 function readLocal(user: string): Partial<UserDashboardConfig> | null {
-  try { return JSON.parse(localStorage.getItem(localKey(user)) || 'null'); } catch { return null; }
+  try { return JSON.parse(localStorage.getItem(localKey(user)) ?? localStorage.getItem(legacyKey(user)) ?? 'null'); } catch { return null; }
 }
 
 function write(hass: Hass, user: string, value: UserDashboardConfig) {

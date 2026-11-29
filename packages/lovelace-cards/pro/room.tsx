@@ -33,5 +33,5 @@ export function RoomCard({ area, size, options }: { area?: string; size?: string
   }, [Boolean(room), size]);
   if (!room) return <p className="p-4">{area ? 'This area is unavailable.' : 'Select a Home Assistant area in the card editor.'}</p>;
 
-  return <div ref={frame} className="atc-room-frame" data-preset={size ?? '1x1'}><RoomTileBlend r={room} size={composition} showStates={options?.showStates !== false} showReading={options?.showReading !== false} showCounts={options?.showCounts !== false} prefs={prefs} actions={roomActions(room, enabledActions(prefs))} onOpen={id => open('room', id)} /></div>;
+  return <div ref={frame} className="ahc-room-frame" data-preset={size ?? '1x1'}><RoomTileBlend r={room} size={composition} showStates={options?.showStates !== false} showReading={options?.showReading !== false} showCounts={options?.showCounts !== false} prefs={prefs} actions={roomActions(room, enabledActions(prefs))} onOpen={id => open('room', id)} /></div>;
 }

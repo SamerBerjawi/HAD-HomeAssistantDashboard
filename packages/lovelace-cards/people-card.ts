@@ -205,7 +205,7 @@ export class PeopleCard extends HTMLElement {
     else if (!homeCount && !away.some((member) => member.tone === 'unknown')) headline = 'Nobody is home';
 
     this.content.setAttribute('aria-label', title || 'People');
-    this.card.style.setProperty('--atc-presence-glow', presenceWarmth(homeCount, members.length));
+    this.card.style.setProperty('--ahc-presence-glow', presenceWarmth(homeCount, members.length));
     const heading = element('h2', 'heading', title || headline);
     this.sheet.update(members, headline);
     const nodes: HTMLElement[] = [heading];
