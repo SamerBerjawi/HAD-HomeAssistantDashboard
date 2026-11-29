@@ -53,11 +53,13 @@ The room page becomes a **subview** per area (`path: room-<area_id>`, `subview: 
 
 Pages that are one large composition (the Energy flow, System and Network charts) become **page cards** (`at-home-energy-page-card`, and so on). Their view uses `type: panel` or a single full-width section. This reuses the page component as it is, and the strategy still generates the view.
 
+**Rooms pilot (done 29 Nov 2026).** `pro/strategy.ts` registers `ll-strategy-dashboard-at-home`. It generates a Rooms view (sections view, one section per floor by level, then "Other areas") of room tiles, plus one `type: panel` subview per area (`path: room-<area_id>`) holding the new `at-home-room-page-card`. Cards with `room_navigation: subview` navigate to `room-<area_id>` on the current dashboard instead of opening `RoomPageDialog`; the default stays the dialog, so existing hand-built dashboards keep working. The HA smoke test covers it (`at-home-rooms` dashboard: open a tile, land on the subview, go back). Not done yet: per-page view strategies (`ll-strategy-view-at-home-<page>`), `back_path`, strategy options (hide areas, order), and hiding areas with no devices. The room page's own "All rooms" button uses `history.back()`, which leaves HA if the subview was opened from a pasted link.
+
 Port in this order, cheapest and most used first:
 
 | Order | Page | Needs | Notes |
 |---|---|---|---|
-| 1 | Rooms + Room subview | Already ported | Replace the dialog with a subview. This is the pilot for the strategy. |
+| 1 | Rooms + Room subview | **Done (pilot)** | See "Rooms pilot" below. |
 | 2 | Overview | Already ported | The strategy picks the widgets the house can use. |
 | 3 | Media, Vacuums | Already ported | |
 | 4 | Security | `alarm`, `locks`, `motion`, `safety` cards | Cameras: see the server-dependencies table. |
@@ -115,6 +117,8 @@ Package the current HAD SPA plus server as an Ingress add-on for people who want
 
 Phase 0 is done (29 Nov 2026).
 
-1. Cut the first release with the new pipeline: add the `AHC_RELEASE_TOKEN` secret, push a `cards-v` tag, and install it through HACS on a test HA. Neither the release workflow nor a chunked HACS install has run yet.
-2. Rooms strategy pilot: `custom:at-home` generates a Rooms view and one subview per area, replacing `RoomPageDialog`.
-3. Phase 1: port the `alarm`, `locks`, `motion` and `safety` cards, which the Security page needs.
+The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
+
+1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
+2. Phase 1: port the `alarm`, `locks`, `motion` and `safety` cards, which the Security page needs.
+3. Phase 2, order 2: the Overview view strategy, which picks the widgets the house can use.

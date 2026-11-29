@@ -11,6 +11,7 @@ const USER = process.env.HA_TEST_USER || 'athome';
 const PASSWORD = process.env.HA_TEST_PASSWORD || 'athome-smoke-test';
 const CLIENT_ID = HA_URL + '/';
 export const DASHBOARD = 'at-home-test';
+export const STRATEGY_DASHBOARD = 'at-home-rooms';
 export const RESOURCE = '/local/at-home-cards/at-home-cards.js';
 
 // Every card the bundle registers, with the entity domain an entity card needs (null: a widget, configured by its domain).
@@ -18,7 +19,7 @@ export const CARDS: Record<string, string | null> = {
   'camera-entity': 'camera', 'opening-entity': 'binary_sensor', 'media-player-entity': 'media_player', 'vacuum-entity': 'vacuum',
   'climate-entity': 'climate', 'cover-entity': 'cover', 'reading-entity': 'sensor', 'switch-entity': 'switch', 'scene-entity': 'scene',
   'light-entity': 'light', 'fan-entity': 'fan',
-  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, openings: null,
+  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, openings: null,
   weather: null, thermostat: null, media: null, vacuums: null, cameras: null,
 };
 
@@ -45,7 +46,9 @@ async function waitForHA() {
 }
 
 async function signIn(): Promise<Tokens> {
-  const steps: { step: string; done: boolean }[] = await (await fetch(HA_URL + '/api/onboarding')).json();
+  // HA drops the onboarding API once onboarding is complete.
+  const onboarding = await fetch(HA_URL + '/api/onboarding');
+  const steps: { step: string; done: boolean }[] = onboarding.status === 404 ? [{ step: 'user', done: true }] : await onboarding.json();
   let code: string;
   if (!steps.find((s) => s.step === 'user')?.done) {
     ({ auth_code: code } = await post('/api/onboarding/users', { client_id: CLIENT_ID, name: 'At Home test', username: USER, password: PASSWORD, language: 'en' }));
@@ -115,13 +118,16 @@ export default async function setup() {
     const sections = Object.entries(CARDS).map(([id, domain]) => {
       const card: Record<string, unknown> = { type: `custom:at-home-${id}-card` };
       if (domain) card.entity = entities[id] = pickEntity(states, domain)?.entity_id ?? null;
-      if (id === 'room') card.area = areas[0]?.area_id;
+      if (id.startsWith('room')) card.area = areas[0]?.area_id;
       return { type: 'grid', cards: [{ type: 'heading', heading: id }, card] };
     });
     const dashboards = await ha.call<{ url_path: string }[]>({ type: 'lovelace/dashboards/list' });
-    if (!dashboards.some((d) => d.url_path === DASHBOARD)) {
-      await ha.call({ type: 'lovelace/dashboards/create', url_path: DASHBOARD, title: 'At Home test', icon: 'mdi:home', mode: 'storage', show_in_sidebar: true, require_admin: false });
+    for (const [url_path, title] of [[DASHBOARD, 'At Home test'], [STRATEGY_DASHBOARD, 'At Home rooms']]) {
+      if (!dashboards.some((d) => d.url_path === url_path)) {
+        await ha.call({ type: 'lovelace/dashboards/create', url_path, title, icon: 'mdi:home', mode: 'storage', show_in_sidebar: true, require_admin: false });
+      }
     }
+    await ha.call({ type: 'lovelace/config/save', url_path: STRATEGY_DASHBOARD, config: { strategy: { type: 'custom:at-home' } } });
     await ha.call({ type: 'lovelace/config/save', url_path: DASHBOARD, config: { views: [{ title: 'Cards', path: 'cards', type: 'sections', max_columns: 4, sections }] } });
     fs.mkdirSync('test-results', { recursive: true });
     fs.writeFileSync('test-results/ha-dashboard.json', JSON.stringify({ entities, area: areas[0]?.area_id ?? null }, null, 2));

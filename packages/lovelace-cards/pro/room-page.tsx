@@ -5,12 +5,30 @@ import { useRuntime } from './runtime';
 
 const RoomPage = lazy(() => import('../../../src/pro/pages/room/RoomPage'));
 
-export function RoomPageDialog({area, onClose}: {area:string; onClose:()=>void}) {
-  const {store,config,open} = useRuntime();
-  const rooms = useMemo(
+function useRooms() {
+  const {store,config} = useRuntime();
+  return useMemo(
     () => buildRoomsPage(store.resolvedAreas, store.floors, config.rooms?.favoriteAreas, [], {overrides:config.rooms?.areaOverrides}).rooms,
     [store.resolvedAreas, store.floors, config.rooms?.favoriteAreas, config.rooms?.areaOverrides],
   );
+}
+
+/** A room page inline, for a dashboard subview (the strategy puts one per area). */
+export function RoomPageView({area}: {area:string}) {
+  const {open} = useRuntime();
+  const rooms = useRooms();
+  return (
+    <div className="min-h-0 overflow-y-auto p-3 sm:p-5" data-page="rooms">
+      <Suspense fallback={null}>
+        <RoomPage key={area} areaId={area} rooms={rooms} onBack={() => history.back()} onOpenRoom={id => open('room', id)}/>
+      </Suspense>
+    </div>
+  );
+}
+
+export function RoomPageDialog({area, onClose}: {area:string; onClose:()=>void}) {
+  const {open} = useRuntime();
+  const rooms = useRooms();
   return (
     <Modal.Backdrop isOpen onOpenChange={isOpen => {if (!isOpen) onClose();}}>
       <Modal.Container size="full">

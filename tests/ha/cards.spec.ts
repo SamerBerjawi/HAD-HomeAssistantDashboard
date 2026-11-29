@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { CARDS, DASHBOARD } from './setup';
+import { CARDS, DASHBOARD, STRATEGY_DASHBOARD } from './setup';
 
 // One page for the whole run: loading HA per card would dominate the time.
 test.describe.configure({ mode: 'serial' });
 let page: Page;
 const errors: string[] = [];
-const setup = () => JSON.parse(fs.readFileSync('test-results/ha-dashboard.json', 'utf8')) as { entities: Record<string, string | null> };
+const setup = () => JSON.parse(fs.readFileSync('test-results/ha-dashboard.json', 'utf8')) as { entities: Record<string, string | null>; area: string | null };
 const card = (id: string) => page.locator(`at-home-${id}-card`);
 
 test.beforeAll(async ({ browser }) => {
@@ -54,5 +54,22 @@ test('a tap sends a real service call', async () => {
   // hass.states only changes once HA reports it: the demo lights really switch, so this proves the call reached HA.
   expect((await lightStates()).length).toBeGreaterThan(0);
   await expect.poll(async () => (await lightStates()).every((s) => s === target), { timeout: 10_000 }).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the at-home strategy opens a room as a subview and goes back', async () => {
+  await page.goto(`/${STRATEGY_DASHBOARD}/rooms`);
+  const tile = card('room').first();
+  await expect(tile).toBeVisible({ timeout: 30_000 });
+  expect(await card('room').count()).toBeGreaterThan(0);
+  await tile.getByRole('button', { name: /^Open / }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/${STRATEGY_DASHBOARD}/room-[^/]+$`));
+  const roomPage = card('room-page');
+  await expect(roomPage).toBeVisible();
+  await expect.poll(() => roomPage.evaluate((e) => e.shadowRoot?.textContent?.trim().length ?? 0)).toBeGreaterThan(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/${STRATEGY_DASHBOARD}/rooms$`));
+  await expect(page.locator('hui-error-card')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
