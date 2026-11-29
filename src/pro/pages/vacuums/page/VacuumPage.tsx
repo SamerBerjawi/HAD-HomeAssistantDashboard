@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import type { TileSize } from '../../../areas/tileTypes';
 import { GRID, SPAN } from '../../../areas/page/RoomGrid';
 import { statusWords, type Cleaner, type CleanerAction } from '../../../lib/vacuums/cleaner';
-import { toneHue } from '../tiles/cleanerTileKit';
+import { RunButtonsElsewhere, toneHue } from '../tiles/cleanerTileKit';
 import { VACUUM_TYPES, type VacuumTileType } from '../studio/vacuumCatalog';
 import { CleanerArt, DockButtons, FactRow, nowIds, QuickActions, sectionsOf } from './vacuumPageKit';
 
@@ -48,9 +48,11 @@ export default function VacuumPage({ cleaners, now, width, act }: { cleaners: Cl
       );
     });
   const grid = (ids: TileId[]) => (
-    <ul className={GRID} style={{ gridAutoRows: '68px' }}>
-      {drawn(ids)}
-    </ul>
+    <RunButtonsElsewhere.Provider value>
+      <ul className={GRID} style={{ gridAutoRows: '68px' }}>
+        {drawn(ids)}
+      </ul>
+    </RunButtonsElsewhere.Provider>
   );
   const sections = sectionsOf(c);
   const live = nowIds(c);

@@ -39,23 +39,21 @@ function EmptyButton({ c, act }: CleanerTileProps) {
 // Clean station · A · Bag
 // ---------------------------------------------------------------------------------------------
 
+/** The dust bag from the front: its collar with the intake, and a dot per empty filling up from the bottom (6 × 8). */
 function Bag({ c, h }: { c: CleanerTileProps['c']; h: number }) {
   const n = c.dock?.cycles ?? 0;
   const full = !!c.dock?.bagFull;
   const hue = full ? CH.watch : CH.idle;
   const shown = Math.min(n, 48);
   return (
-    <div aria-hidden className="relative shrink-0" style={{ width: h * 0.72, height: h }}>
-      <svg viewBox="0 0 72 100" className="absolute inset-0 h-full w-full overflow-visible">
-        <path d="M14 10 H58 L64 88 Q64 96 56 96 H16 Q8 96 8 88 Z" fill={`color-mix(in srgb, ${hue} ${full ? 22 : 8}%, transparent)`} stroke={hue} strokeOpacity={full ? 1 : 0.5} strokeWidth={2} strokeLinejoin="round" />
-        <rect x={20} y={4} width={32} height={10} rx={3} fill="currentColor" fillOpacity={0.2} />
-      </svg>
-      <div className="absolute inset-x-[18%] bottom-[9%] top-[20%] flex flex-wrap-reverse content-start gap-[3px]">
-        {Array.from({ length: shown }, (_, i) => (
-          <span key={i} className={cn('size-[7px] rounded-full', c.dock?.emptying && i === shown - 1 && 'motion-safe:animate-bounce')} style={{ background: full ? CH.watch : 'color-mix(in srgb, currentColor 35%, transparent)' }} />
-        ))}
-      </div>
-    </div>
+    <svg aria-hidden viewBox="0 0 72 100" className="shrink-0 overflow-visible" style={{ width: h * 0.72, height: h }}>
+      <path d="M17 20 H55 Q63 20 63 29 V85 Q63 96 52 96 H20 Q9 96 9 85 V29 Q9 20 17 20 Z" fill={`color-mix(in srgb, ${hue} ${full ? 22 : 8}%, transparent)`} stroke={hue} strokeOpacity={full ? 1 : 0.5} strokeWidth={2} strokeLinejoin="round" />
+      <rect x={19} y={6} width={34} height={15} rx={3.5} fill="currentColor" fillOpacity={0.18} />
+      <circle cx={36} cy={13.5} r={4} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1.6} />
+      {Array.from({ length: shown }, (_, i) => (
+        <circle key={i} cx={16 + (i % 6) * 8} cy={88 - Math.floor(i / 6) * 8} r={2.8} fill={full ? CH.watch : 'currentColor'} fillOpacity={full ? 1 : 0.35} className={cn(c.dock?.emptying && i === shown - 1 && 'motion-safe:animate-pulse')} />
+      ))}
+    </svg>
   );
 }
 

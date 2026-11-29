@@ -6,6 +6,7 @@
  * B · Gauge: the battery as a big arc (Dyson's run-time screen), a chip for In station / In use.
  * C · Status: the verdict first (Ready, Charging 64%, Off the station), a slim battery bar.
  */
+import { useId } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { BatteryCharging01Icon, CheckmarkCircle02Icon, Home01Icon, VacuumCleanerIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
@@ -23,40 +24,46 @@ const placeWord = (c: CleanerTileProps['c']) => (home(c) ? 'In station' : 'In us
 // A · Upright
 // ---------------------------------------------------------------------------------------------
 
-/** The stick in its station, from the front, `h` px tall. */
+/**
+ * The stick in its station, from the front, `h` px tall: the tower with its bin light behind, and the stick
+ * docked in front of it (handle, battery pack lit cell by cell, wand, floor head on the base plate).
+ */
 export function Upright({ c, h }: { c: CleanerTileProps['c']; h: number }) {
-  const w = h * 0.42;
   const cells = 5;
   const lit = Math.round(((c.battery ?? 0) / 100) * cells);
   const hue = batHue(c);
   const inSt = home(c);
   const emptying = c.activity === 'emptying';
+  const gid = `stick-tower-${useId()}`;
   return (
-    <div aria-hidden className="relative shrink-0" style={{ width: w, height: h }}>
-      {/* station tower */}
-      <div className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-t-[10px] rounded-b-[6px] bg-[linear-gradient(170deg,hsl(0_0%_99%),hsl(220_10%_86%))] shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)] ring-1 ring-black/5 dark:bg-[linear-gradient(170deg,hsl(225_8%_32%),hsl(225_10%_18%))] dark:ring-white/10" style={{ width: w, height: h * 0.42 }}>
-        {emptying ? (
-          <span className="absolute inset-x-[30%] top-[18%] h-[50%] overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
-            <span className="absolute inset-0 rounded-full border-2 border-dashed motion-safe:animate-spin [animation-duration:1.2s]" style={{ borderColor: CH.on }} />
-          </span>
-        ) : (
-          <span className="absolute inset-x-[34%] top-[22%] h-[10%] rounded-full" style={{ background: c.dock?.bagFull ? CH.watch : 'color-mix(in srgb, currentColor 12%, transparent)' }} />
-        )}
-      </div>
-      {/* the stick, or its outline when it is out */}
-      <div className={cn('absolute left-1/2 -translate-x-1/2 transition-transform duration-500', !inSt && '-translate-y-[14%] opacity-0')} style={{ bottom: h * 0.3, width: w * 0.5, height: h * 0.7 }}>
-        <span className="absolute left-1/2 top-0 h-[16%] w-[70%] -translate-x-1/2 rounded-t-full border-[3px] border-b-0 border-[hsl(225_10%_30%)] dark:border-[hsl(225_8%_70%)]" />
-        <span className="absolute left-1/2 top-[15%] h-[40%] w-[64%] -translate-x-1/2 overflow-hidden rounded-[8px] bg-[hsl(225_10%_26%)] p-[10%] dark:bg-[hsl(225_8%_14%)]">
-          <span className="flex h-full flex-col-reverse gap-[8%]">
-            {Array.from({ length: cells }, (_, i) => (
-              <span key={i} className={cn('flex-1 rounded-[2px]', c.charging && i === lit - 1 && 'motion-safe:animate-pulse')} style={{ background: i < lit ? hue : 'rgba(255,255,255,0.08)' }} />
-            ))}
-          </span>
-        </span>
-        <span className="absolute left-1/2 top-[55%] h-[45%] w-[14%] -translate-x-1/2 rounded-b-full bg-[hsl(220_10%_70%)] dark:bg-[hsl(225_8%_45%)]" />
-      </div>
-      {!inSt ? <span className="absolute left-1/2 -translate-x-1/2 rounded-[8px] border-2 border-dashed opacity-40" style={{ bottom: h * 0.3, width: w * 0.5, height: h * 0.62, borderColor: 'currentColor' }} /> : null}
-    </div>
+    <svg aria-hidden viewBox="0 0 42 100" className="shrink-0 overflow-visible" style={{ width: h * 0.42, height: h }}>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" className="[stop-color:hsl(0_0%_99%)] dark:[stop-color:hsl(225_8%_34%)]" />
+          <stop offset="1" className="[stop-color:hsl(220_10%_84%)] dark:[stop-color:hsl(225_10%_18%)]" />
+        </linearGradient>
+      </defs>
+      {/* station: tower and base plate */}
+      <rect x="7" y="48" width="28" height="48" rx="6" fill={`url(#${gid})`} className="stroke-black/5 dark:stroke-white/10" strokeWidth="0.6" />
+      <rect x="2" y="92" width="38" height="7" rx="3.5" className="fill-[hsl(220_10%_78%)] dark:fill-[hsl(225_10%_14%)]" />
+      {emptying ? (
+        <circle cx="28" cy="57" r="3.2" fill="none" stroke={CH.on} strokeWidth="1.4" strokeDasharray="2 1.6" className="origin-center motion-safe:animate-spin [animation-duration:1.2s] [transform-box:fill-box]" />
+      ) : (
+        <rect x="25" y="54" width="6" height="2.4" rx="1.2" fill={c.dock?.bagFull ? CH.watch : 'currentColor'} fillOpacity={c.dock?.bagFull ? 1 : 0.14} />
+      )}
+      {/* the stick, lifted away when it is out */}
+      <g className="transition-[transform,opacity] duration-500" style={{ transform: inSt ? undefined : 'translateY(-8px)', opacity: inSt ? 1 : 0 }}>
+        <path d="M15.5 17 V9.5 a5.5 5.5 0 0 1 11 0 V17" fill="none" strokeWidth="3.2" strokeLinecap="round" className="stroke-[hsl(225_10%_30%)] dark:stroke-[hsl(225_8%_62%)]" />
+        <rect x="12.5" y="15" width="17" height="28" rx="4.5" strokeWidth="0.8" className="fill-[hsl(225_10%_24%)] stroke-transparent dark:fill-[hsl(225_9%_26%)] dark:stroke-white/15" />
+        {Array.from({ length: cells }, (_, i) => (
+          <rect key={i} x="16" y={37.4 - i * 4.8} width="10" height="3.4" rx="1" fill={i < lit ? hue : 'rgba(255,255,255,0.1)'} className={cn(c.charging && i === lit - 1 && 'motion-safe:animate-pulse')} />
+        ))}
+        <rect x="19.4" y="42" width="3.2" height="46" rx="1.6" className="fill-[hsl(225_8%_52%)] dark:fill-[hsl(225_8%_60%)]" />
+        <rect x="10" y="86" width="22" height="6.5" rx="3.2" className="fill-[hsl(225_10%_30%)] dark:fill-[hsl(225_8%_40%)]" />
+        <rect x="12.5" y="88.4" width="17" height="1.4" rx="0.7" fill={hue} fillOpacity="0.7" />
+      </g>
+      {!inSt ? <rect x="12.5" y="7" width="17" height="85" rx="5" fill="none" stroke="currentColor" strokeOpacity="0.4" strokeWidth="1.2" strokeDasharray="3 2.4" /> : null}
+    </svg>
   );
 }
 

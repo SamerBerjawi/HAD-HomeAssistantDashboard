@@ -86,7 +86,7 @@ function RouterButtons({ v }: { v: RouterView }) {
 
 function facts(r: RouterModel) {
   return [
-    r.connectionType && <Fact key="ct" icon={GlobalIcon} label="Connection" value={r.connectionType.toUpperCase()} />,
+    r.connectionType && <Fact key="ct" icon={GlobalIcon} label="Connection" value={connectionWord(r.connectionType)} />,
     r.wanIp && <Fact key="wan" icon={Link01Icon} label="WAN address" value={r.wanIp} sub={r.wanIpv6 || undefined} />,
     r.lanIp && <Fact key="lan" icon={Router01Icon} label="Router address" value={r.lanIp} />,
     r.publicIp && <Fact key="pub" icon={GlobalIcon} label="Public IP" value={r.publicIp} />,
@@ -133,25 +133,44 @@ export function OverviewGateway({ r: v }: { r: RouterView }) {
   );
 }
 
-/** A node on the path: an icon in a circle with a status light. */
+/** The integration's connection type in words: dynamic_ip → "Dynamic IP". */
+const CONNECTION: Record<string, string> = { dynamic_ip: 'Dynamic IP', static_ip: 'Static IP', pppoe: 'PPPoE', l2tp: 'L2TP', pptp: 'PPTP', dslite: 'DS-Lite' };
+export const connectionWord = (t: string) => CONNECTION[t.toLowerCase()] ?? t.replace(/_/g, ' ');
+
+/** A node on the path: an icon on a tile washed in its state colour, with a ringed status light. */
 function Stop({ icon, label, sub, tone }: { icon: IconSvgElement; label: string; sub: string; tone: Tone }) {
+  const hue = TONE_COLOR[tone];
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-      <span className="relative grid size-16 place-items-center rounded-[22px] bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] @[700px]:size-20">
-        <HugeiconsIcon icon={icon} size={30} className="opacity-70" />
-        <span className="absolute top-2 right-2 size-2.5 rounded-full" style={{ background: TONE_COLOR[tone] }} />
+    <div className="flex w-[72px] min-w-0 shrink-0 flex-col items-center text-center @[560px]:w-[96px] @[700px]:w-[120px]">
+      <span className="relative grid size-14 place-items-center rounded-[20px] @[700px]:size-[72px] @[700px]:rounded-[24px]" style={{ background: `color-mix(in oklab, ${hue} 14%, transparent)`, color: hue }}>
+        <HugeiconsIcon icon={icon} size={28} />
+        <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full ring-[3px] ring-[var(--surface)]" style={{ background: hue }} />
       </span>
-      <span className="text-[15px] font-semibold">{label}</span>
-      <span className="max-w-[160px] truncate text-[12px] text-muted">{sub}</span>
+      <span className="mt-2.5 max-w-full truncate text-[15px] font-semibold">{label}</span>
+      <span className="max-w-full truncate text-[12px] text-muted">{sub}</span>
     </div>
   );
 }
+/** The line between two stops: data flowing along it while all is well, dashed and still otherwise. */
 function Link({ tone, children }: { tone: Tone; children?: React.ReactNode }) {
+  const hue = TONE_COLOR[tone];
+  const ok = tone === 'success';
   return (
-    <div className="flex min-w-[40px] flex-1 flex-col items-center gap-1 pt-7 @[700px]:pt-9">
-      <span className={cn('h-0.5 w-full rounded-full', tone !== 'success' && 'opacity-70 [background-size:8px_2px]')} style={tone === 'success' ? { background: TONE_COLOR[tone] } : { backgroundImage: `linear-gradient(90deg, ${TONE_COLOR[tone]} 50%, transparent 0)`, backgroundSize: '8px 2px' }} />
+    <div className="flex min-w-[16px] flex-1 flex-col items-center gap-1.5 pt-[25px] @[700px]:pt-[33px]">
+      <svg aria-hidden className="h-1.5 w-full overflow-visible">
+        <line x1="3" x2="100%" y1="3" y2="3" stroke={hue} strokeOpacity={ok ? 0.25 : 0.7} strokeWidth="2" strokeLinecap="round" strokeDasharray={ok ? undefined : '6 6'} />
+        {ok ? <line x1="3" x2="100%" y1="3" y2="3" stroke={hue} strokeWidth="2" strokeLinecap="round" strokeDasharray="6 14" className="motion-safe:[animation:pro-cable_1.1s_linear_infinite]" /> : null}
+      </svg>
       <span className="hidden text-[11px] text-muted @[560px]:inline">{children}</span>
     </div>
+  );
+}
+function ColumnHead({ icon, children }: { icon: IconSvgElement; children: React.ReactNode }) {
+  return (
+    <p className="mb-1 flex items-center gap-1.5 border-b border-[color-mix(in_oklab,var(--foreground)_8%,transparent)] pb-2 text-[12px] font-semibold uppercase tracking-wide text-muted">
+      <HugeiconsIcon icon={icon} size={14} />
+      {children}
+    </p>
   );
 }
 
@@ -160,11 +179,12 @@ export function OverviewPath({ r: v }: { r: RouterView }) {
   const net = internetTone(r);
   const ls = loads(r);
   const routerTone: Tone = ls.some((l) => l.tone === 'danger') ? 'danger' : ls.some((l) => l.tone === 'warning') ? 'warning' : 'success';
+  const conn = r.connectionType ? connectionWord(r.connectionType) : '';
   return (
     <Card title="From the internet to your home" icon={Activity01Icon} aside={<RouterButtons v={v} />}>
-      <div className="flex items-start justify-between gap-2 px-1">
+      <div className="flex items-start justify-between gap-1 @[700px]:gap-3">
         <Stop icon={net === 'danger' ? WifiOff01Icon : GlobalIcon} label="Internet" sub={internetWord(r)} tone={net} />
-        <Link tone={net}>{r.connectionType.toUpperCase()}</Link>
+        <Link tone={net}>{conn}</Link>
         <Stop icon={Router01Icon} label={r.name} sub={r.model || 'Router'} tone={routerTone} />
         <Link tone="success">
           <TrafficNow r={r} className="text-[11px] font-medium" />
@@ -173,22 +193,31 @@ export function OverviewPath({ r: v }: { r: RouterView }) {
       </div>
       {/* On a phone the line is too short for its labels, so they sit under the path. */}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px] text-muted @[560px]:hidden">
-        {r.connectionType ? <span>{r.connectionType.toUpperCase()}</span> : null}
+        {conn ? <span>{conn}</span> : null}
         <TrafficNow r={r} className="font-medium" />
       </div>
-      <div className="grid gap-x-8 @[700px]:grid-cols-2">
+      {/* Firmware is in the section's summary, so it isn't repeated here. */}
+      <div className="grid gap-x-10 gap-y-4 @[700px]:grid-cols-2">
         <div className="flex flex-col">
+          <ColumnHead icon={GlobalIcon}>Internet</ColumnHead>
+          {conn ? <Row label="Connection">{conn}</Row> : null}
           {r.wanIp ? <Row label="WAN address">{r.wanIp}</Row> : null}
           {r.wanIpv6 ? <Row label="IPv6">{r.wanIpv6}</Row> : null}
           {r.publicIp ? <Row label="Public IP">{r.publicIp}</Row> : null}
-          {r.wanUptime != null ? <Row label="Internet up for">{span(r.wanUptime)}</Row> : null}
+          {r.wanUptime != null ? <Row label="Up for">{span(r.wanUptime)}</Row> : null}
         </div>
         <div className="flex flex-col">
-          {r.lanIp ? <Row label="Router address">{r.lanIp}</Row> : null}
-          {r.firmware ? <Row label="Firmware">{r.firmware}</Row> : null}
+          <ColumnHead icon={Router01Icon}>Router</ColumnHead>
+          {r.lanIp ? <Row label="Address">{r.lanIp}</Row> : null}
           {ls.map((l) => (
             <Row key={l.key} label={l.label}>
-              <span style={{ color: TONE_COLOR[l.tone] }}>{l.value.toFixed(0)}%</span> · {l.word}
+              <span className="inline-flex items-center gap-2.5">
+                <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--foreground)_10%,transparent)]">
+                  <span className="block h-full rounded-full" style={{ width: `${Math.min(100, l.value)}%`, background: TONE_COLOR[l.tone] }} />
+                </span>
+                <span style={{ color: TONE_COLOR[l.tone] }}>{l.value.toFixed(0)}%</span>
+                <span className="font-medium text-muted">{l.word}</span>
+              </span>
             </Row>
           ))}
         </div>

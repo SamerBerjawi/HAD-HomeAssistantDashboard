@@ -1,6 +1,7 @@
 /**
  * B · Home (Spotify), the owner's page direction since 2026-11-27 (it replaced A · Now Playing; the
- * sections decided on A stay: docs/pro-ui/MEDIA.md §0). The page is a library home: a greeting,
+ * sections decided on A stay: docs/pro-ui/MEDIA.md §0). The page is a library home (no greeting: the page header's
+ * sentence already says what plays, owner 2026-11-29),
  * "Start something" (quick picks of what you played lately), "Playing in your home" as the quiet
  * List, then the shelves. Tapping a room in the list opens the Immersive player as a sheet (no mini
  * player bar: the owner removed it on 2026-11-27). On desktop the Immersive player stays
@@ -10,7 +11,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { Modal } from '@heroui/react';
 import { cn } from '@/lib/utils';
-import { greeting, homeLine, isActive, leadPlayer, libraryPlayer, type Player } from '../../../lib/mediaHome';
+import { isActive, leadPlayer, libraryPlayer, type Player } from '../../../lib/mediaHome';
 import { MediaDarkContext, PickerContext, QuickGrid, ShelfRow, useTicking, type DesignProps, type PickerProps } from './parts';
 import { IdleBar, type IdleConcept } from './idleConcepts';
 import { ElsewhereList } from './elsewhereConcepts';
@@ -68,10 +69,6 @@ export default function MediaPage({ home, width, dark, act, Hero = HeroImmersive
       <PickerContext.Provider value={Picker}>
         <div className={cn('flex gap-5', side ? 'items-start' : 'flex-col')}>
           <div className="relative flex min-w-0 flex-1 flex-col gap-7 pb-2">
-            <header className="flex flex-col gap-1">
-              <h2 className={cn('font-bold tracking-tight', phone ? 'text-[26px]' : 'text-[32px]')}>{greeting(home.now)}</h2>
-              <p className="text-[14px] text-muted">{homeLine(home)}</p>
-            </header>
             {!playing ? <Idle.Top home={home} target={target} act={act} width={main} dark={dark} onPick={setChosen} /> : null}
             {recent ? (
               <section aria-label="Start something" className="flex flex-col gap-2.5">

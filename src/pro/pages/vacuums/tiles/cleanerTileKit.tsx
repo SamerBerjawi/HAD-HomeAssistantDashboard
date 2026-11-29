@@ -3,7 +3,7 @@
  * language, as the Vehicle tiles are. Each tile shows one part of a cleaner (what it is doing, its
  * station, its wearing parts…), drawn with the Area tiles' kit so the pages read as one family.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@heroui/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { BatteryCharging01Icon, BatteryFullIcon, BatteryLowIcon, Home01Icon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons';
@@ -81,8 +81,12 @@ export function RobotTop({ px, hue, working, className, style }: { px: number; h
   );
 }
 
+/** True on the Vacuums page, where Start and Dock live in the rail (or the phone dock), so tiles leave them out (owner, 2026-11-29). */
+export const RunButtonsElsewhere = createContext(false);
+
 /** The main action (Start / Pause / Resume / Retry) and Dock, the Room page's vacuum buttons. */
 export function RunButtons({ c, act, size = 'md', iconOnly, dock = true, className }: { c: Cleaner; act: CleanerTileProps['act']; size?: 'sm' | 'md'; iconOnly?: boolean; dock?: boolean; className?: string }) {
+  if (useContext(RunButtonsElsewhere)) return null;
   const m = mainAction(c);
   const h = size === 'sm' ? 32 : 38;
   const off = c.activity === 'offline';

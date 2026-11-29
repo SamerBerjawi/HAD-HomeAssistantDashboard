@@ -373,11 +373,12 @@ export default function PageRail({
   return (
     <div ref={root} className={cn('flex items-start gap-6', inset ? 'px-6 pb-8 pt-4' : 'pb-8')}>
       <aside aria-label={room.name} className="sticky top-4 flex max-h-[calc(100vh-2rem)] w-[248px] shrink-0 flex-col gap-4 overflow-y-auto [scrollbar-width:thin] [&>*]:shrink-0">
-        {picture}
+        {/* The name first, where every other page has its title (owner, 2026-11-29). */}
         <div>
           <RoomTitlePicker room={room} rooms={props.rooms} onRoom={props.onRoom} titleClassName="text-[28px] font-semibold" />
           <Facts models={all} className="mt-1.5" />
         </div>
+        {picture}
         {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} /> : null}
         {scenes.length ? <RailGroup title="Scenes" keys={scenes} renderTile={renderTile} /> : null}
         {readings.length ? <RailGroup title="Readings" keys={readings} renderTile={renderTile} /> : null}
