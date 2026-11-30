@@ -114,11 +114,11 @@ export default async function setup() {
       states = await ha.call<State[]>({ type: 'get_states' });
     }
     if (!states.some((s) => s.entity_id.startsWith('light.'))) throw Error('The demo integration did not load');
-    // The demo has energy sensors but no Energy setup; a grid source gives the Energy cards and view data.
+    // The demo has energy sensors but no Energy setup; a grid source (HA 2026.11 flat format, no flow_from/flow_to) gives the Energy cards and view data.
     const energySensor = states.find((s) => s.attributes.device_class === 'energy' && s.attributes.unit_of_measurement === 'kWh');
     const prefs = await ha.call({ type: 'energy/get_prefs' }).catch(() => null);
     if (!prefs && energySensor) {
-      await ha.call({ type: 'energy/save_prefs', energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: energySensor.entity_id, stat_cost: null, entity_energy_price: null, number_energy_price: null }], flow_to: [], cost_adjustment_day: 0 }] });
+      await ha.call({ type: 'energy/save_prefs', energy_sources: [{ type: 'grid', stat_energy_from: energySensor.entity_id, stat_energy_to: null, stat_cost: null, stat_compensation: null, entity_energy_price: null, number_energy_price: null, entity_energy_price_export: null, number_energy_price_export: null, cost_adjustment_day: 0 }] });
     }
     const areas = await ha.call<{ area_id: string }[]>({ type: 'config/area_registry/list' });
     const entities: Record<string, string | null> = {};
