@@ -63,6 +63,8 @@ Pages that are one large composition (the Energy flow, System and Network charts
 
 **Health and Mobility (done 30 Nov 2026).** Page cards `at-home-health-page-card` and `at-home-mobility-page-card`, with panel views between Media and Vacuums (HAD's nav order). The strategy's `generate` imports HAD's own finders (`healthSensors`, `buildMobilityHome`) lazily, so they stay out of the startup bundle, and adds a view only when they find a phone with health sensors or a vehicle. The card store now also passes `rawStates`, because health sensors are often hidden. Checked in the test HA with fake iPhone health sensors; Mobility is not checked against a real vehicle, because the demo has none and REST-posted states have no registry entry. The car and bike photos upload to HA's `image_upload`, like room photos.
 
+**Car card (done 30 Nov 2026).** `at-home-car-card` wraps HAD's Car widget. It finds the car's sensors itself (`deriveCarMetrics`), so its editor has no entity picker. The strategy runs the same finder in `generate` and puts the card in the Overview's People section, after People, only when it finds a car. Checked in the test HA with a fake battery, range and tracker. The finder matches sensor names, such as `battery_level`, so a house whose only match is some other device's battery may get a Car card it doesn't need; HAD's own Overview behaves the same way.
+
 Port in this order, cheapest and most used first:
 
 | Order | Page | Needs | Notes |
@@ -73,7 +75,7 @@ Port in this order, cheapest and most used first:
 | 4 | Security | **Done** | See "Media and Vacuums" below: the same page-card model. Cameras: see the server-dependencies table. |
 | 5 | Energy | **Done** | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
 | 6 | Health | **Done** | See "Health and Mobility" above. |
-| 7 | Mobility | **Done** (page); `car` card open | OpenFreeMap tiles load directly in the browser, which is fine. |
+| 7 | Mobility | **Done** (page and `car` card) | OpenFreeMap tiles load directly in the browser, which is fine. |
 | 8 | Network, System | AdGuard, router, NAS entities | See the server-dependencies table. |
 | 9 | Settings | | Mostly removed (see below). |
 
@@ -128,5 +130,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. The `car` card for the Overview, then Phase 2 order 8 (Network, System).
-3. Add the Energy, Health and Mobility cards to the at-home-cards README (that repo has the card docs).
+2. Phase 2 order 8: Network and System.
+3. Add the Energy, Health, Mobility and Car cards to the at-home-cards README (that repo has the card docs).

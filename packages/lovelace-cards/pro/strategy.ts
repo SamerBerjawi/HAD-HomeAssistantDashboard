@@ -16,14 +16,14 @@ type StrategyHass = {
   devices?: Record<string, unknown>;
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
 };
-/** What `generate` found beyond plain states: HA Energy set up, a phone with health sensors, a vehicle. */
-export type Found = { energy?: boolean; health?: boolean; mobility?: boolean };
+/** What `generate` found beyond plain states: HA Energy set up, a phone with health sensors, a vehicle, a car the Car card reads. */
+export type Found = { energy?: boolean; health?: boolean; mobility?: boolean; car?: boolean };
 type EnergyPrefs = { energy_sources?: unknown[]; device_consumption?: unknown[] };
 
 const domain = (...domains: string[]) => (s: State) => domains.includes(s.entity_id.split('.')[0]);
 const sensor = (classes: Set<string>) => (s: State) => s.entity_id.startsWith('binary_sensor.') && classes.has(s.attributes.device_class ?? '');
 
-// Overview cards in HAD's section order (car has no card yet), with what makes one useful. Energy cards depend on HA's Energy setup.
+// Overview cards in HAD's section order, with what makes one useful. Energy cards depend on HA's Energy setup.
 // shortcut: motion/safety/openings match by device class only, while the widgets also match by name; fine until a user misses one.
 const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => boolean][] = [
   ['weather', 'climate', domain('weather')], ['thermostat', 'climate', domain('climate')], ['fans', 'climate', domain('fan')],
@@ -39,6 +39,7 @@ const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => b
 const usable = (hass: StrategyHass) => Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
 
 const ENERGY: [string, OverviewSectionId, unknown][] = [['energy-now', 'energy', null], ['energy-today', 'energy', null]];
+const CAR: [string, OverviewSectionId, unknown][] = [['car', 'people', null]];
 
 // Pages that are one composition, each a panel view holding its page card, in HAD's nav order.
 const any = (...tests: ((s: State) => boolean)[]) => (states: State[]) => states.some((s) => tests.some((t) => t(s)));
@@ -51,8 +52,8 @@ const PAGES: { title: string; path: string; icon: string; uses: (states: State[]
   { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: any(domain('vacuum')) },
 ];
 
-function overviewSections(states: State[], areas: Area[], energy: boolean) {
-  const cards = [...OVERVIEW.filter(([, , uses]) => states.some(uses)), ...(energy ? ENERGY : [])];
+function overviewSections(states: State[], areas: Area[], found: Found) {
+  const cards = [...OVERVIEW.filter(([, , uses]) => states.some(uses)), ...(found.car ? CAR : []), ...(found.energy ? ENERGY : [])];
   return DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => {
     const members = id === 'rooms'
       ? (areas.length ? [{ type: 'custom:at-home-areas-card', room_navigation: 'subview' }] : [])
@@ -73,7 +74,7 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}) {
   const states = usable(hass);
   return {
     views: [
-      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, !!found.energy) },
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, found) },
       { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
       ...PAGES.filter((p) => p.uses(states, found)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
       ...areas.map((area) => ({
@@ -89,14 +90,16 @@ if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
     static async generate(_config: unknown, hass: StrategyHass) {
       // The Health and Mobility finders load only here, to keep them out of the cards' startup bundle.
-      const [prefs, health, mobility] = await Promise.all([
+      const [prefs, health, mobility, car] = await Promise.all([
         hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }).catch(() => null),
         import('../../../src/pro/lib/health/live').then((m) => !!m.healthSensors((hass.states ?? {}) as never)).catch(() => false),
         import('../../../src/pro/lib/mobility/adapters').then((m) => m.buildMobilityHome({
           states: (hass.states ?? {}) as never, registry: Object.values(hass.entities ?? {}) as never, devices: Object.values(hass.devices ?? {}) as never, zones: [], now: Date.now(),
         }).home.vehicles.length > 0).catch(() => false),
+        // The Car card's own finder, so the card is added exactly when it would show a car.
+        import('../../../src/pro/lib/carModelSelector').then((m) => m.createCarModelSelector()({ states: hass.states ?? {}, resolvedZones: [] }, { isDemo: false }).hasCar).catch(() => false),
       ]);
-      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility });
+      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, car });
     }
   });
 }

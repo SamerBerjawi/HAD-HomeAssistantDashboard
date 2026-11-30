@@ -20,6 +20,7 @@ import styles from '../cards.css?inline';
 import fontUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?inline';
 import mapStyles from 'leaflet/dist/leaflet.css?inline';
 import {presenceWidget} from '../../../src/pro/widgets/presence';
+import {carWidget} from '../../../src/pro/widgets/car';
 import {lightsWidget} from '../../../src/pro/widgets/lights';
 import {switchesWidget} from '../../../src/pro/widgets/switches';
 import {fansWidget} from '../../../src/pro/widgets/fans';
@@ -56,7 +57,7 @@ const entries=[
   ['reading-entity','Sensor Reading Entity','sensor',null],
   ['switch-entity','Switch Entity','switch',null],['scene-entity','Scene Entity','scene',null],
   ['light-entity','Light Entity','light',null],['fan-entity','Fan Entity','fan',null],
-  ['people','People','person',presenceWidget],['lighting','Lighting','light',lightsWidget],
+  ['people','People','person',presenceWidget],['car','Car','car',carWidget],['lighting','Lighting','light',lightsWidget],
   ['switches','Switches','switch',switchesWidget],['fans','Fans','fan',fansWidget],['scenes','Scenes','scene',scenesWidget],
   ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['security-page','Security page','alarm_control_panel',alarmWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['mobility-page','Mobility page','device_tracker',presenceWidget],['health-page','Health page','sensor',presenceWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
   ['weather','Weather','weather',weatherWidget],['thermostat','Thermostat','climate',thermostatWidget],

@@ -68,6 +68,12 @@ describe('custom:at-home dashboard strategy', () => {
     expect(views[4].cards).toEqual([{ type: 'custom:at-home-health-page-card' }]);
   });
 
+  it('adds the Car card after People when generate found a car', () => {
+    const states = { 'person.sam': { entity_id: 'person.sam', attributes: {} } };
+    const [overview] = generateDashboard({ states }, { car: true }).views as { sections: { cards: { type: string; heading?: string }[] }[] }[];
+    expect(overview.sections.map((s) => s.cards.map((c) => c.heading ?? c.type))).toEqual([['People', 'custom:at-home-people-card', 'custom:at-home-car-card']]);
+  });
+
   it('generate looks for Health and Mobility without failing on a bare house', async () => {
     const Strategy = customElements.get('ll-strategy-dashboard-at-home') as unknown as { generate: (c: unknown, h: unknown) => Promise<{ views: { path: string }[] }> };
     const { views } = await Strategy.generate({}, { states: { 'light.a': { entity_id: 'light.a', state: 'on', attributes: {} } } });
