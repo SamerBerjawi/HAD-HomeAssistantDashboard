@@ -62,15 +62,16 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
           ...(id === 'switch-entity' ? [{name:'display_role',selector:{select:{options:['auto','switch','plug','helper','light']}}}] : []),
           ...(designs.length > 1 ? [{name:'design', selector:{select:{options:designs.map(d=>({value:d.id,label:d.name}))}}}] : []),
           ...((id.endsWith('-page') && id !== 'room-page') || NO_ENTITIES.includes(domains[0]) ? [] : [singleEntity ? {name:'entity', selector:{entity:{filter:[{domain:domains, ...(id === 'opening-entity' ? {device_class:[...OPENING_CLASSES]} : {})}]}}} : id === 'room' || id === 'room-page' ? {name:'area', selector:{area:{}}} : domains[0] === 'area' ? { name: 'areas', selector: { area: { multiple: true } } } : { name: 'entities', selector: { entity: { filter: [{ domain: domains }], multiple: true } } }]),
+          {name:'ha_theme', selector:{boolean:{}}},
           ...(id === 'room' ? [
               {name:'metric', selector:{select:{options:[{value:'temperature',label:'Temperature'},{value:'humidity',label:'Humidity'}]}}},
               ...['showReading', 'showStates', 'showCounts', ...roomToggles.map(option => option.key)].map(name => ({name, selector:{boolean:{}}})),
           ] : []),
         ];
-        this.form.computeLabel = field => roomLabels[field.name] ?? (field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title');
+        this.form.computeLabel = field => roomLabels[field.name] ?? (field.name === 'ha_theme' ? 'Use my Home Assistant theme colour' : field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title');
         this.form.addEventListener('value-changed', event => {
-          const { title, entity, confirm_action, display_role, entities, area, areas, design } = (event as CustomEvent).detail.value;
-          this.save({ ...this.config, title, ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
+          const { title, entity, confirm_action, display_role, entities, area, areas, design, ha_theme } = (event as CustomEvent).detail.value;
+          this.save({ ...this.config, title, ha_theme: ha_theme || undefined, ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
         });
         const sizes = document.createElement('fieldset');
         const legend = document.createElement('legend');

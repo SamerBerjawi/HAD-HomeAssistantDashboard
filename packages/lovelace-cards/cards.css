@@ -6,3 +6,10 @@
 @source "../../src/components/common";
 @source "./";
 @custom-variant dark (&:is(.dark *));
+
+/* Opt-in `ha_theme`: the HA theme's primary colour replaces HAD's page accent. !important beats the
+   per-page rules on the same element; controls that set their own hue inside the card keep it. */
+.pro[data-ha-theme] {
+  --accent: var(--primary-color, oklch(var(--pro-l) var(--pro-c) var(--pro-h))) !important;
+  --accent-foreground: var(--text-primary-color, oklch(0.99 0 0)) !important;
+}

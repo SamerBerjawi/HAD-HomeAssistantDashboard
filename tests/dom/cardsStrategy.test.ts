@@ -79,6 +79,24 @@ describe('custom:at-home dashboard strategy', () => {
     expect(views.map((v) => v.path)).toEqual(['home', 'rooms', 'system', 'network']);
   });
 
+  it('leaves out the views hide_views names, but never the Overview or the room subviews', () => {
+    const states = { 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} } };
+    const paths = (hide_views: unknown) => (generateDashboard({ ...hass, states }, { energy: true }, { hide_views }).views as { path: string }[]).map((v) => v.path).slice(0, 4);
+    expect(paths(['rooms', 'energy', 'home'])).toEqual(['home', 'media', 'room-bed', 'room-garden']);
+    expect(paths('energy')).toEqual(['home', 'rooms', 'energy', 'media']);
+  });
+
+  it('gives every At Home card ha_theme when the option is on, and leaves HA’s own cards alone', () => {
+    const states = { 'light.a': { entity_id: 'light.a', attributes: {} }, 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} } };
+    const cards = (ha_theme: unknown) => (generateDashboard({ ...hass, states }, {}, { ha_theme }).views as { cards?: Record<string, unknown>[]; sections?: { cards: Record<string, unknown>[] }[] }[])
+      .flatMap((v) => [...(v.cards ?? []), ...(v.sections ?? []).flatMap((s) => s.cards)]);
+    const ours = cards(true).filter((c) => String(c.type).startsWith('custom:'));
+    expect(ours.length).toBeGreaterThan(5);
+    expect(ours.every((c) => c.ha_theme === true)).toBe(true);
+    expect(cards(true).filter((c) => c.type === 'heading').every((c) => !('ha_theme' in c))).toBe(true);
+    expect(cards('yes').some((c) => 'ha_theme' in c)).toBe(false);
+  });
+
   it('generate runs HAD’s finders: nothing on a bare house, System with a host sensor', async () => {
     const Strategy = customElements.get('ll-strategy-dashboard-at-home') as unknown as { generate: (c: unknown, h: unknown) => Promise<{ views: { path: string }[] }> };
     const light = { 'light.a': { entity_id: 'light.a', state: 'on', attributes: {} } };

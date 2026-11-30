@@ -67,7 +67,7 @@ const entries=[
   ['energy-now','Energy now','energy',energyNowWidget],['energy-today','Energy today','energy',energyTodayWidget],['energy-flow','Energy flow','energy',energyFlowWidget],
   ['energy-page','Energy page','energy',energyNowWidget],
 ] as const;
-type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
+type Config=EntityOptions & {ha_theme?:boolean;room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
@@ -191,6 +191,7 @@ for(const [id,label,domain,definition] of entries){
       if(config.room_navigation!=null && !['dialog','subview'].includes(config.room_navigation))throw Error('room_navigation must be dialog or subview');
       if (!definition && config.entity != null && (typeof config.entity !== 'string' || !entityDomains(domain).includes(config.entity.split('.')[0]))) throw Error('Select a '+domain+' entity');
       if(config.title != null && typeof config.title!=='string')throw Error('Title must be text');
+      if(config.ha_theme != null && typeof config.ha_theme!=='boolean')throw Error('ha_theme must be true or false');
       for(const field of ['entities','areas'] as const){
         if(config[field]!=null && (!Array.isArray(config[field])||config[field].some(id=>typeof id!=='string')))throw Error('Invalid '+field);
       }
@@ -210,6 +211,7 @@ for(const [id,label,domain,definition] of entries){
       this.mount.dataset.page=id.startsWith('room') || !definition ? 'rooms' : page ?? 'overview';
       this.portal.dataset.page=definition?'overview':'rooms';
       this.mount.dataset.theme=this.portal.dataset.theme=dark?'dark':'light';
+      this.mount.toggleAttribute('data-ha-theme',!!this.config.ha_theme);this.portal.toggleAttribute('data-ha-theme',!!this.config.ha_theme);
       this.root.render(<HostDarkMode.Provider value={dark}><Host room={id==='room'} page={page} widget={definition as WidgetDefinition<unknown>} domain={domain} hass={this.api} config={this.config} portal={this.portal}/></HostDarkMode.Provider>);
     }
   }

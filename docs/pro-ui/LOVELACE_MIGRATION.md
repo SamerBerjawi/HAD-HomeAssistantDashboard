@@ -79,7 +79,7 @@ Port in this order, cheapest and most used first:
 | 6 | Health | **Done** | See "Health and Mobility" above. |
 | 7 | Mobility | **Done** (page and `car` card) | OpenFreeMap tiles load directly in the browser, which is fine. |
 | 8 | Network, System | **Done** | See the server-dependencies table. |
-| 9 | Settings | | Mostly removed (see below). |
+| 9 | Settings | **Done** | See "What happens to Settings" below. |
 
 ### Where each HAD server feature goes
 
@@ -98,7 +98,10 @@ Port in this order, cheapest and most used first:
 - Layouts: handled by the dashboard and the strategy options.
 - Per-card appearance: the card editors.
 - Cameras: per-card `webrtc` options (already done).
-- General and theme: strategy options, plus HA themes mapped to HAD's CSS variables. Use HAD's palette by default and allow HA's `--primary-color` and friends to override it.
+- General · Appearance (light, dark, system): handled by HA. The cards follow the user's HA theme mode.
+- General · Pages in the menu: **done (30 Nov 2026)**, as the strategy option `hide_views`, a list of view paths (`rooms`, `energy`, `security`, `media`, `mobility`, `health`, `vacuums`, `system`, `network`). The Overview always stays, and room subviews stay too, because the Overview's Rooms card opens them. Set it in the dashboard's raw configuration: `strategy: {type: custom:at-home, hide_views: [network]}`.
+- Backups: HA's own backups include dashboards and the per-user card settings (`frontend/set_user_data`).
+- Theme colours: **done (30 Nov 2026), opt-in** (owner's choice). HAD's page accents stay the default. A card with `ha_theme: true` ("Use my Home Assistant theme colour" in every card editor) takes the HA theme's `--primary-color` and `--text-primary-color` as its accent, in the card and its sheets. The strategy option `ha_theme: true` sets it on every card it makes. Colours that carry meaning (a light's colour, a room tile's hue) stay as they are.
 - Settings that apply to the whole household rather than one user: config at the strategy level. If HA can't store a setting, it waits for Phase 3.
 
 ## Phase 3: Optional `at_home` integration (Python, HACS)
@@ -132,5 +135,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 2 order 9: Settings (mostly removed; see "What happens to Settings").
+2. Release the Phase 2 cards (a new `cards-v` tag) and try them on a real home: dark mode, phone width, a real car, router and NAS.
 3. Add the Energy, Health, Mobility, Car, System and Network cards to the at-home-cards README (that repo has the card docs).

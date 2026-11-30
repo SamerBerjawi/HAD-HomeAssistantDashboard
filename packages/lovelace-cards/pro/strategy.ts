@@ -2,7 +2,8 @@
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
  * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health, Vacuums, System and Network get a panel view
- * with their whole page when the house has one.
+ * with their whole page when the house has one. Option `hide_views: [paths]` leaves views out, as HAD's
+ * "Pages in the menu" setting did (the Overview always stays); `ha_theme: true` gives every card HA's theme colour.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
 import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from '../../../src/pro/lib/overviewSections';
@@ -64,7 +65,14 @@ function overviewSections(states: State[], areas: Area[], found: Found) {
   }).filter((s) => s.cards.length > 1);
 }
 
-export function generateDashboard(hass: StrategyHass, found: Found = {}) {
+type Card = { type: string; [key: string]: unknown };
+type View = { path: string; cards?: Card[]; sections?: { type: string; cards: Card[] }[]; [key: string]: unknown };
+
+/** The strategy's own options, from the dashboard config (`strategy: {type: custom:at-home, ...}`). */
+export type Options = { hide_views?: unknown; ha_theme?: unknown };
+
+export function generateDashboard(hass: StrategyHass, found: Found = {}, options: Options = {}) {
+  const hidden = new Set(Array.isArray(options.hide_views) ? options.hide_views.filter((v) => v !== 'home') : []);
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const floors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
   const room = (area: Area) => ({ type: 'custom:at-home-room-card', area: area.area_id, room_navigation: 'subview' });
@@ -74,23 +82,24 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}) {
   const loose = areas.filter((a) => !a.floor_id || !known.has(a.floor_id));
   if (loose.length) sections.push(section(floors.length ? 'Other areas' : 'Rooms', loose));
   const states = usable(hass);
-  return {
-    views: [
+  const views: View[] = [
       { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, found) },
-      { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
-      ...PAGES.filter((p) => p.uses(states, found)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
+      ...(hidden.has('rooms') ? [] : [{ title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) }]),
+      ...PAGES.filter((p) => !hidden.has(p.path) && p.uses(states, found)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],
       })),
-    ],
-  };
+  ];
+  if (options.ha_theme !== true) return { views };
+  const themed = (cards: Card[]) => cards.map((c) => (c.type.startsWith('custom:at-home-') ? { ...c, ha_theme: true } : c));
+  return { views: views.map((v) => ({ ...v, ...(v.cards && { cards: themed(v.cards) }), ...(v.sections && { sections: v.sections.map((s) => ({ ...s, cards: themed(s.cards) })) }) })) };
 }
 
 const tag = 'll-strategy-dashboard-at-home';
 if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
-    static async generate(_config: unknown, hass: StrategyHass) {
+    static async generate(config: Options | undefined, hass: StrategyHass) {
       // The Health and Mobility finders load only here, to keep them out of the cards' startup bundle.
       const states = (hass.states ?? {}) as never;
       const [prefs, health, mobility, car, system, network] = await Promise.all([
@@ -105,7 +114,7 @@ if (!customElements.get(tag)) {
           .then(([host, nas]) => Object.values(host.hostParts(states)).some(Boolean) || !!nas.readNas(states)).catch(() => false),
         import('../../../src/pro/lib/network/network').then((m) => !!(m.readRouter(states) || m.readAdGuard(states) || m.readSpeedTest(states))).catch(() => false),
       ]);
-      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, car, system, network });
+      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, car, system, network }, config ?? {});
     }
   });
 }
