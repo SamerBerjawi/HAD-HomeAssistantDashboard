@@ -44,7 +44,7 @@ function draw(m: SystemHostMetrics, has: Record<HostPart, boolean>): LineDatum[]
   });
 }
 
-const ALL: Record<HostPart, boolean> = { cpu: true, temp: true, load: true, memory: true, disk: true, ip: true, network: true, packets: true, uptime: true };
+const ALL: Record<HostPart, boolean> = { cpu: true, temp: true, load: true, memory: true, disk: true, memoryUsed: true, memoryFree: true, diskUsed: true, diskFree: true, ip: true, network: true, packets: true, uptime: true };
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 
 const calm: SystemHostMetrics = {

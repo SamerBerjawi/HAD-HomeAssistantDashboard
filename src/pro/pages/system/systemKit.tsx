@@ -107,8 +107,8 @@ export function UsageCard({ title, icon, percent, range, used, free, total, warn
         <ArcGauge className="w-full" value={percent} centerText={`${percent.toFixed(0)}%`} label={total ? `of ${total}` : 'used'} icon={icon} zones={loadZones(warn, bad)} range={range} />
       </div>
       <div className="flex flex-col gap-2.5">
-        {row('Used', used, percent, TONE_COLOR[tone])}
-        {row('Free', free, 100 - percent, 'var(--default)')}
+        {used ? row('Used', used, percent, TONE_COLOR[tone]) : null}
+        {free ? row('Free', free, 100 - percent, 'var(--default)') : null}
       </div>
       {children}
     </Card>

@@ -22,8 +22,8 @@ function resources(h: HostView) {
   const { m, has } = h;
   return (
     [
-      has.memory && { g: 'memory' as Res, name: 'Memory', icon: RamMemoryIcon, pct: m.memoryUsagePercent, used: amount(m.memoryUsed, m.memoryUsedUnit), free: amount(m.memoryFree, m.memoryFreeUnit), total: m.memoryTotal ? amount(m.memoryTotal, m.memoryTotalUnit) : '', key: 'memoryUsage' as const },
-      has.disk && { g: 'disk' as Res, name: 'Disk', icon: HardDriveIcon, pct: m.diskUsagePercent, used: amount(m.diskUsed, m.diskUsedUnit), free: amount(m.diskFree, m.diskFreeUnit), total: m.diskTotal ? amount(m.diskTotal, m.diskTotalUnit) : '', key: 'diskUsage' as const }
+      has.memory && { g: 'memory' as Res, name: 'Memory', icon: RamMemoryIcon, pct: m.memoryUsagePercent, used: has.memoryUsed ? amount(m.memoryUsed, m.memoryUsedUnit) : '', free: has.memoryFree ? amount(m.memoryFree, m.memoryFreeUnit) : '', total: has.memoryUsed && has.memoryFree && m.memoryTotal ? amount(m.memoryTotal, m.memoryTotalUnit) : '', key: 'memoryUsage' as const },
+      has.disk && { g: 'disk' as Res, name: 'Disk', icon: HardDriveIcon, pct: m.diskUsagePercent, used: has.diskUsed ? amount(m.diskUsed, m.diskUsedUnit) : '', free: has.diskFree ? amount(m.diskFree, m.diskFreeUnit) : '', total: has.diskUsed && has.diskFree && m.diskTotal ? amount(m.diskTotal, m.diskTotalUnit) : '', key: 'diskUsage' as const }
     ] as const
   )
     .filter((r): r is Exclude<typeof r, false> => !!r)
@@ -61,14 +61,18 @@ export function SpaceBars({ h }: { h: HostView }) {
               <span className="absolute inset-y-0 w-px bg-[var(--foreground)] opacity-30" style={{ left: `${limits(r.g)[0]}%` }} title="Where it starts to be high" />
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
-              <span>
-                <span className="text-muted">Used </span>
-                <span className="font-mono font-semibold">{r.used}</span>
-              </span>
-              <span>
-                <span className="text-muted">Free </span>
-                <span className="font-mono font-semibold">{r.free}</span>
-              </span>
+              {r.used ? (
+                <span>
+                  <span className="text-muted">Used </span>
+                  <span className="font-mono font-semibold">{r.used}</span>
+                </span>
+              ) : null}
+              {r.free ? (
+                <span>
+                  <span className="text-muted">Free </span>
+                  <span className="font-mono font-semibold">{r.free}</span>
+                </span>
+              ) : null}
               {r.total ? (
                 <span className="ml-auto">
                   <span className="text-muted">of </span>
@@ -95,8 +99,8 @@ export function SpaceTrend({ h }: { h: HostView }) {
                 <span className="-mt-[18%] text-[22px] font-semibold tabular-nums">{r.pct.toFixed(0)}%</span>
               </div>
               <div className="flex w-full flex-col gap-1">
-                <Row label="Used">{r.used}</Row>
-                <Row label="Free">{r.free}</Row>
+                {r.used ? <Row label="Used">{r.used}</Row> : null}
+                {r.free ? <Row label="Free">{r.free}</Row> : null}
                 {r.total ? <Row label="Total">{r.total}</Row> : null}
               </div>
             </div>

@@ -56,5 +56,6 @@ describe('hostParts', () => {
     expect(p.cpu).toBe(true);
     expect(p.uptime).toBe(false);
     expect(p.disk).toBe(false);
+    expect(p.memoryUsed).toBe(false);
   });
 });

@@ -18,6 +18,11 @@ export const HOST_SENSORS = {
   load: ['sensor.system_monitor_load_1_min', 'sensor.system_monitor_load_1m'],
   memory: ['sensor.system_monitor_memory_usage', 'sensor.memory_usage'],
   disk: ['sensor.system_monitor_disk_usage', 'sensor.system_monitor_disk_usage_'],
+  // The sizes behind the percentages; the classic hook fills missing ones with sample numbers.
+  memoryUsed: ['sensor.system_monitor_memory_use', 'sensor.memory_use'],
+  memoryFree: ['sensor.system_monitor_memory_free', 'sensor.memory_free'],
+  diskUsed: ['sensor.system_monitor_disk_use', 'sensor.system_monitor_disk_use_'],
+  diskFree: ['sensor.system_monitor_disk_free', 'sensor.system_monitor_disk_free_'],
   ip: ['sensor.system_monitor_ipv4_address_end0', 'sensor.system_monitor_ipv4_address'],
   network: ['sensor.system_monitor_network_in_end0', 'sensor.system_monitor_network_in'],
   packets: ['sensor.system_monitor_packets_in_end0', 'sensor.system_monitor_packets_in'],
