@@ -51,7 +51,7 @@ const entries=[
   ['light-entity','Light Entity','light',null],['fan-entity','Fan Entity','fan',null],
   ['people','People','person',presenceWidget],['lighting','Lighting','light',lightsWidget],
   ['switches','Switches','switch',switchesWidget],['fans','Fans','fan',fansWidget],['scenes','Scenes','scene',scenesWidget],
-  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
+  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['security-page','Security page','alarm_control_panel',alarmWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
   ['weather','Weather','weather',weatherWidget],['thermostat','Thermostat','climate',thermostatWidget],
   ['media','Media','media_player',mediaWidget],['vacuums','Vacuums','vacuum',vacuumsWidget],['cameras','Cameras','camera',camerasWidget],
   ['alarm','Alarm','alarm_control_panel',alarmWidget],['locks','Locks','lock',locksWidget],
@@ -61,7 +61,7 @@ type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
-const pages={media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
+const pages={security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
 type Page='room'|keyof typeof pages;
 const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
 function PageView({page}:{page:keyof typeof pages}){

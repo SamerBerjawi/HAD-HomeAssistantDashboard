@@ -97,7 +97,7 @@ test('the at-home strategy Overview shows the cards the demo can use and opens r
   expect(errors).toEqual([]);
 });
 
-for (const [path, empty] of [['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
+for (const [path, empty] of [['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
   test(`the at-home strategy has a ${path} panel view with the whole page`, async () => {
     await page.goto(`/${STRATEGY_DASHBOARD}/${path}`);
     const el = card(`${path}-page`);

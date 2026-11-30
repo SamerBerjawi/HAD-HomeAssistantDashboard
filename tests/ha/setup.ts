@@ -19,7 +19,7 @@ export const CARDS: Record<string, string | null> = {
   'camera-entity': 'camera', 'opening-entity': 'binary_sensor', 'media-player-entity': 'media_player', 'vacuum-entity': 'vacuum',
   'climate-entity': 'climate', 'cover-entity': 'cover', 'reading-entity': 'sensor', 'switch-entity': 'switch', 'scene-entity': 'scene',
   'light-entity': 'light', 'fan-entity': 'fan',
-  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, 'media-page': null, 'vacuums-page': null, openings: null,
+  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, 'security-page': null, 'media-page': null, 'vacuums-page': null, openings: null,
   weather: null, thermostat: null, media: null, vacuums: null, cameras: null,
   alarm: null, locks: null, motion: null, safety: null,
 };

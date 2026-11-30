@@ -57,7 +57,7 @@ Pages that are one large composition (the Energy flow, System and Network charts
 
 **Overview (done 29 Nov 2026).** The strategy's first view (`path: home`) is a sections view in HAD's section order and labels (`DEFAULT_OVERVIEW_SECTION_ORDER`). It adds a card only when the house has a visible, non-diagnostic entity it can show: the domain for most cards, the device class for Motion, Safety and Doors & windows. Rooms holds the Areas card with `room_navigation: subview`, so a room opens its subview. Empty sections are dropped. Not done yet: Energy and Car (no card yet), HAD's saved per-device layout, sizes and hidden widgets. The device-class match can miss a sensor the widget would find by name.
 
-**Media and Vacuums (done 30 Nov 2026).** Both pages are one composition, so they are page cards (`at-home-media-page-card`, `at-home-vacuums-page-card`) that load the HAD page lazily. The strategy adds a `type: panel` view for each (`path: media`, `path: vacuums`) only when the house has a visible, non-diagnostic media player or vacuum. The card store now also passes the raw entity registry, the devices, and a connection status (always connected, because HA owns the connection). Vacuums without a registry entry (no unique_id: YAML, template, the demo) now show as plain robots, in HAD as well. Not done yet: the "HA unreachable" page states never show in cards, and HA's own reconnect banner covers that case.
+**Media, Vacuums and Security (done 30 Nov 2026).** These pages are one composition each, so they are page cards (`at-home-security-page-card`, `at-home-media-page-card`, `at-home-vacuums-page-card`) that load the HAD page lazily. The strategy adds a `type: panel` view for each, in HAD's nav order (`path: security`, `media`, `vacuums`), only when the house has a visible, non-diagnostic entity for it: an alarm panel, lock, camera, siren or a motion, safety or opening sensor for Security; a media player; a vacuum. The card store now also passes the raw entity registry, the devices, and a connection status (always connected, because HA owns the connection). Vacuums without a registry entry (no unique_id: YAML, template, the demo) now show as plain robots, in HAD as well. Not done yet: the "HA unreachable" page states never show in cards, and HA's own reconnect banner covers that case.
 
 Port in this order, cheapest and most used first:
 
@@ -66,7 +66,7 @@ Port in this order, cheapest and most used first:
 | 1 | Rooms + Room subview | **Done (pilot)** | See "Rooms pilot" below. |
 | 2 | Overview | **Done** | See "Overview" below. |
 | 3 | Media, Vacuums | **Done** | See "Media and Vacuums" below. |
-| 4 | Security | `alarm`, `locks`, `motion`, `safety` cards | Cameras: see the server-dependencies table. |
+| 4 | Security | **Done** | See "Media and Vacuums" below: the same page-card model. Cameras: see the server-dependencies table. |
 | 5 | Energy | `energy` widget, recorder statistics | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
 | 6 | Health | Recorder | |
 | 7 | Mobility | `car` card | OpenFreeMap tiles load directly in the browser, which is fine. |
@@ -124,5 +124,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 2, order 4: a Security view (Alarm, Locks, Motion, Safety and Cameras cards exist), compared with HAD's Security page.
-3. Phase 1 and Phase 2, order 5: the `energy` card and an Energy page card that reads `energy/get_prefs`.
+2. Phase 1 and Phase 2, order 5: the `energy` card and an Energy page card that reads `energy/get_prefs`.
+3. Phase 2, orders 6 and 7: Health and Mobility page cards (Mobility needs the `car` card for the Overview).

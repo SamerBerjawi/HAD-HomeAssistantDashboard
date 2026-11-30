@@ -47,10 +47,10 @@ describe('custom:at-home dashboard strategy', () => {
   });
 
   it('adds a panel view per page the house can use, before the room subviews', () => {
-    const states = { 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} }, 'vacuum.hidden': { entity_id: 'vacuum.hidden', attributes: {} } };
+    const states = { 'binary_sensor.door': { entity_id: 'binary_sensor.door', attributes: { device_class: 'door' } }, 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} }, 'vacuum.hidden': { entity_id: 'vacuum.hidden', attributes: {} } };
     const views = generateDashboard({ ...hass, states, entities: { 'vacuum.hidden': { hidden: true } } }).views as Record<string, unknown>[];
-    expect(views.slice(0, 4).map((v) => v.path)).toEqual(['home', 'rooms', 'media', 'room-bed']);
-    expect(views[2]).toMatchObject({ type: 'panel', cards: [{ type: 'custom:at-home-media-page-card' }] });
+    expect(views.slice(0, 5).map((v) => v.path)).toEqual(['home', 'rooms', 'security', 'media', 'room-bed']);
+    expect(views[3]).toMatchObject({ type: 'panel', cards: [{ type: 'custom:at-home-media-page-card' }] });
   });
 
   it('leaves Rooms out of the Overview when there are no areas', () => {

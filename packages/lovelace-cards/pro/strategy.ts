@@ -1,7 +1,7 @@
 /**
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
- * a real HA navigation instead of a dialog. Media and Vacuums get a panel view with their whole page
+ * a real HA navigation instead of a dialog. Security, Media and Vacuums get a panel view with their whole page
  * when the house has one.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
@@ -34,7 +34,10 @@ const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => b
 const usable = (hass: StrategyHass) => Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
 
 // Pages that are one composition, each a panel view holding its page card.
+const SECURITY = [domain('alarm_control_panel', 'lock', 'camera', 'siren'), sensor(MOTION_CLASSES), sensor(SAFETY_CLASSES), sensor(OPENING_CLASSES)];
+// In HAD's nav order.
 const PAGES = [
+  { title: 'Security', path: 'security', icon: 'mdi:shield-home', uses: (s: State) => SECURITY.some((uses) => uses(s)) },
   { title: 'Media', path: 'media', icon: 'mdi:music', uses: domain('media_player') },
   { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: domain('vacuum') },
 ];
