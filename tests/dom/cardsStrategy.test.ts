@@ -74,10 +74,17 @@ describe('custom:at-home dashboard strategy', () => {
     expect(overview.sections.map((s) => s.cards.map((c) => c.heading ?? c.type))).toEqual([['People', 'custom:at-home-people-card', 'custom:at-home-car-card']]);
   });
 
-  it('generate looks for Health and Mobility without failing on a bare house', async () => {
+  it('puts System and Network last when generate found them', () => {
+    const views = generateDashboard({}, { system: true, network: true }).views as { path: string }[];
+    expect(views.map((v) => v.path)).toEqual(['home', 'rooms', 'system', 'network']);
+  });
+
+  it('generate runs HAD’s finders: nothing on a bare house, System with a host sensor', async () => {
     const Strategy = customElements.get('ll-strategy-dashboard-at-home') as unknown as { generate: (c: unknown, h: unknown) => Promise<{ views: { path: string }[] }> };
-    const { views } = await Strategy.generate({}, { states: { 'light.a': { entity_id: 'light.a', state: 'on', attributes: {} } } });
-    expect(views.map((v) => v.path)).toEqual(['home', 'rooms']);
+    const light = { 'light.a': { entity_id: 'light.a', state: 'on', attributes: {} } };
+    expect((await Strategy.generate({}, { states: light })).views.map((v) => v.path)).toEqual(['home', 'rooms']);
+    const cpu = { 'sensor.system_monitor_processor_use': { entity_id: 'sensor.system_monitor_processor_use', state: '12', attributes: {} } };
+    expect((await Strategy.generate({}, { states: { ...light, ...cpu } })).views.map((v) => v.path)).toEqual(['home', 'rooms', 'system']);
   });
 
   it('leaves Rooms out of the Overview when there are no areas', () => {

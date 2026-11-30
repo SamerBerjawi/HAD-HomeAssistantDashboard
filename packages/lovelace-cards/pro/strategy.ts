@@ -1,7 +1,7 @@
 /**
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
- * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health and Vacuums get a panel view
+ * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health, Vacuums, System and Network get a panel view
  * with their whole page when the house has one.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
@@ -16,8 +16,8 @@ type StrategyHass = {
   devices?: Record<string, unknown>;
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
 };
-/** What `generate` found beyond plain states: HA Energy set up, a phone with health sensors, a vehicle, a car the Car card reads. */
-export type Found = { energy?: boolean; health?: boolean; mobility?: boolean; car?: boolean };
+/** What `generate` found with HAD's own finders: HA Energy set up, a phone with health sensors, a vehicle, a car, host or NAS sensors, a router, AdGuard or speed test. */
+export type Found = { energy?: boolean; health?: boolean; mobility?: boolean; car?: boolean; system?: boolean; network?: boolean };
 type EnergyPrefs = { energy_sources?: unknown[]; device_consumption?: unknown[] };
 
 const domain = (...domains: string[]) => (s: State) => domains.includes(s.entity_id.split('.')[0]);
@@ -50,6 +50,8 @@ const PAGES: { title: string; path: string; icon: string; uses: (states: State[]
   { title: 'Mobility', path: 'mobility', icon: 'mdi:car', uses: (_, found) => !!found.mobility },
   { title: 'Health', path: 'health', icon: 'mdi:heart-pulse', uses: (_, found) => !!found.health },
   { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: any(domain('vacuum')) },
+  { title: 'System', path: 'system', icon: 'mdi:cpu-64-bit', uses: (_, found) => !!found.system },
+  { title: 'Network', path: 'network', icon: 'mdi:router-wireless', uses: (_, found) => !!found.network },
 ];
 
 function overviewSections(states: State[], areas: Area[], found: Found) {
@@ -90,7 +92,8 @@ if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
     static async generate(_config: unknown, hass: StrategyHass) {
       // The Health and Mobility finders load only here, to keep them out of the cards' startup bundle.
-      const [prefs, health, mobility, car] = await Promise.all([
+      const states = (hass.states ?? {}) as never;
+      const [prefs, health, mobility, car, system, network] = await Promise.all([
         hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }).catch(() => null),
         import('../../../src/pro/lib/health/live').then((m) => !!m.healthSensors((hass.states ?? {}) as never)).catch(() => false),
         import('../../../src/pro/lib/mobility/adapters').then((m) => m.buildMobilityHome({
@@ -98,8 +101,11 @@ if (!customElements.get(tag)) {
         }).home.vehicles.length > 0).catch(() => false),
         // The Car card's own finder, so the card is added exactly when it would show a car.
         import('../../../src/pro/lib/carModelSelector').then((m) => m.createCarModelSelector()({ states: hass.states ?? {}, resolvedZones: [] }, { isDemo: false }).hasCar).catch(() => false),
+        Promise.all([import('../../../src/pro/hooks/useSystemHost'), import('../../../src/pro/lib/system/nas')])
+          .then(([host, nas]) => Object.values(host.hostParts(states)).some(Boolean) || !!nas.readNas(states)).catch(() => false),
+        import('../../../src/pro/lib/network/network').then((m) => !!(m.readRouter(states) || m.readAdGuard(states) || m.readSpeedTest(states))).catch(() => false),
       ]);
-      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, car });
+      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, car, system, network });
     }
   });
 }

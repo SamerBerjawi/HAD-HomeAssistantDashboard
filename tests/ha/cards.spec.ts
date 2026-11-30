@@ -99,8 +99,8 @@ test('the at-home strategy Overview shows the cards the demo can use and opens r
   expect(errors).toEqual([]);
 });
 
-// Mobility and Health appear only with a vehicle or a phone's health sensors, which the demo may not have.
-for (const [path, empty, optional] of [['energy', 'Energy isn’t set up yet'], ['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['mobility', 'No vehicles yet', true], ['health', 'No health data yet', true], ['vacuums', 'No vacuums yet']] as const) {
+// Mobility, Health, System and Network appear only with a vehicle, a phone's health sensors, host or NAS sensors, or a router, which the demo may not have.
+for (const [path, empty, optional] of [['energy', 'Energy isn’t set up yet'], ['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['mobility', 'No vehicles yet', true], ['health', 'No health data yet', true], ['vacuums', 'No vacuums yet'], ['system', 'Nothing to show yet', true], ['network', 'Nothing to show yet', true]] as const) {
   test(`the at-home strategy has a ${path} panel view with the whole page`, async () => {
     await page.goto(`/${STRATEGY_DASHBOARD}/${path}`);
     const el = card(`${path}-page`);
