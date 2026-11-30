@@ -58,7 +58,7 @@ const entries=[
   ['light-entity','Light Entity','light',null],['fan-entity','Fan Entity','fan',null],
   ['people','People','person',presenceWidget],['lighting','Lighting','light',lightsWidget],
   ['switches','Switches','switch',switchesWidget],['fans','Fans','fan',fansWidget],['scenes','Scenes','scene',scenesWidget],
-  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['security-page','Security page','alarm_control_panel',alarmWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
+  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['security-page','Security page','alarm_control_panel',alarmWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['mobility-page','Mobility page','device_tracker',presenceWidget],['health-page','Health page','sensor',presenceWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
   ['weather','Weather','weather',weatherWidget],['thermostat','Thermostat','climate',thermostatWidget],
   ['media','Media','media_player',mediaWidget],['vacuums','Vacuums','vacuum',vacuumsWidget],['cameras','Cameras','camera',camerasWidget],
   ['alarm','Alarm','alarm_control_panel',alarmWidget],['locks','Locks','lock',locksWidget],
@@ -70,7 +70,7 @@ type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
-const pages={energy:lazy(()=>import('../../../src/pro/pages/ProEnergy')),security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
+const pages={energy:lazy(()=>import('../../../src/pro/pages/ProEnergy')),security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),mobility:lazy(()=>import('../../../src/pro/pages/ProMobility')),health:lazy(()=>import('../../../src/pro/pages/ProHealth')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
 type Page='room'|keyof typeof pages;
 const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
 function PageView({page}:{page:keyof typeof pages}){
@@ -135,7 +135,7 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
       domainGroups.weather=(domainGroups.weather ?? []).map(e=>forecasts[e.entity_id]
         ? {...e,attributes:{...e.attributes,...forecasts[e.entity_id]}} : e);
     }
-    return {...graph,domainGroups,resolvedAreas,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,isLiveMode:true,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
+    return {...graph,domainGroups,resolvedAreas,rawStates:predictedStates,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,isLiveMode:true,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
   },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain]);
   return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openTab('room-'+id) : setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
     {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}

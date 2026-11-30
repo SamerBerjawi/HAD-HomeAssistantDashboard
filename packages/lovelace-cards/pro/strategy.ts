@@ -1,8 +1,8 @@
 /**
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
- * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media and Vacuums get a panel view with their whole page
- * when the house has one.
+ * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health and Vacuums get a panel view
+ * with their whole page when the house has one.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
 import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from '../../../src/pro/lib/overviewSections';
@@ -13,8 +13,11 @@ type State = { entity_id: string; attributes: { device_class?: string } };
 type StrategyHass = {
   areas?: Record<string, Area>; floors?: Record<string, Floor>; states?: Record<string, State>;
   entities?: Record<string, { hidden?: boolean; entity_category?: string | null }>;
+  devices?: Record<string, unknown>;
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
 };
+/** What `generate` found beyond plain states: HA Energy set up, a phone with health sensors, a vehicle. */
+export type Found = { energy?: boolean; health?: boolean; mobility?: boolean };
 type EnergyPrefs = { energy_sources?: unknown[]; device_consumption?: unknown[] };
 
 const domain = (...domains: string[]) => (s: State) => domains.includes(s.entity_id.split('.')[0]);
@@ -39,10 +42,12 @@ const ENERGY: [string, OverviewSectionId, unknown][] = [['energy-now', 'energy',
 
 // Pages that are one composition, each a panel view holding its page card, in HAD's nav order.
 const any = (...tests: ((s: State) => boolean)[]) => (states: State[]) => states.some((s) => tests.some((t) => t(s)));
-const PAGES: { title: string; path: string; icon: string; uses: (states: State[], energy: boolean) => boolean }[] = [
-  { title: 'Energy', path: 'energy', icon: 'mdi:lightning-bolt', uses: (_, energy) => energy },
+const PAGES: { title: string; path: string; icon: string; uses: (states: State[], found: Found) => boolean }[] = [
+  { title: 'Energy', path: 'energy', icon: 'mdi:lightning-bolt', uses: (_, found) => !!found.energy },
   { title: 'Security', path: 'security', icon: 'mdi:shield-home', uses: any(domain('alarm_control_panel', 'lock', 'camera', 'siren'), sensor(MOTION_CLASSES), sensor(SAFETY_CLASSES), sensor(OPENING_CLASSES)) },
   { title: 'Media', path: 'media', icon: 'mdi:music', uses: any(domain('media_player')) },
+  { title: 'Mobility', path: 'mobility', icon: 'mdi:car', uses: (_, found) => !!found.mobility },
+  { title: 'Health', path: 'health', icon: 'mdi:heart-pulse', uses: (_, found) => !!found.health },
   { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: any(domain('vacuum')) },
 ];
 
@@ -56,8 +61,7 @@ function overviewSections(states: State[], areas: Area[], energy: boolean) {
   }).filter((s) => s.cards.length > 1);
 }
 
-/** `energy`: HA's Energy dashboard is set up (it has a source or a device). */
-export function generateDashboard(hass: StrategyHass, energy = false) {
+export function generateDashboard(hass: StrategyHass, found: Found = {}) {
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const floors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
   const room = (area: Area) => ({ type: 'custom:at-home-room-card', area: area.area_id, room_navigation: 'subview' });
@@ -69,9 +73,9 @@ export function generateDashboard(hass: StrategyHass, energy = false) {
   const states = usable(hass);
   return {
     views: [
-      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, energy) },
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, !!found.energy) },
       { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
-      ...PAGES.filter((p) => p.uses(states, energy)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
+      ...PAGES.filter((p) => p.uses(states, found)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],
@@ -84,8 +88,15 @@ const tag = 'll-strategy-dashboard-at-home';
 if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
     static async generate(_config: unknown, hass: StrategyHass) {
-      const prefs = await hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }).catch(() => null);
-      return generateDashboard(hass, !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length));
+      // The Health and Mobility finders load only here, to keep them out of the cards' startup bundle.
+      const [prefs, health, mobility] = await Promise.all([
+        hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }).catch(() => null),
+        import('../../../src/pro/lib/health/live').then((m) => !!m.healthSensors((hass.states ?? {}) as never)).catch(() => false),
+        import('../../../src/pro/lib/mobility/adapters').then((m) => m.buildMobilityHome({
+          states: (hass.states ?? {}) as never, registry: Object.values(hass.entities ?? {}) as never, devices: Object.values(hass.devices ?? {}) as never, zones: [], now: Date.now(),
+        }).home.vehicles.length > 0).catch(() => false),
+      ]);
+      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility });
     }
   });
 }

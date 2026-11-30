@@ -61,6 +61,8 @@ Pages that are one large composition (the Energy flow, System and Network charts
 
 **Energy (done 30 Nov 2026).** The strategy calls `energy/get_prefs` once. When HA's Energy has a source or a device, it adds the Overview's Energy section (Energy now, Energy today) and an Energy panel view (`at-home-energy-page-card`) before Security. The statistics come straight from HA's recorder over the dashboard's connection, so HAD's server is not involved. Porting it fixed the card aliases for older code that imports `haWebSocket`, `useAutoLayoutStore` and `haImageService` by relative path: those had silently loaded HAD's own, never-connected client and store inside the cards. The cards' store now also has `getState()`, for async code. The HA smoke setup saves a grid source from the demo's energy sensor, so CI covers it.
 
+**Health and Mobility (done 30 Nov 2026).** Page cards `at-home-health-page-card` and `at-home-mobility-page-card`, with panel views between Media and Vacuums (HAD's nav order). The strategy's `generate` imports HAD's own finders (`healthSensors`, `buildMobilityHome`) lazily, so they stay out of the startup bundle, and adds a view only when they find a phone with health sensors or a vehicle. The card store now also passes `rawStates`, because health sensors are often hidden. Checked in the test HA with fake iPhone health sensors; Mobility is not checked against a real vehicle, because the demo has none and REST-posted states have no registry entry. The car and bike photos upload to HA's `image_upload`, like room photos.
+
 Port in this order, cheapest and most used first:
 
 | Order | Page | Needs | Notes |
@@ -70,8 +72,8 @@ Port in this order, cheapest and most used first:
 | 3 | Media, Vacuums | **Done** | See "Media and Vacuums" below. |
 | 4 | Security | **Done** | See "Media and Vacuums" below: the same page-card model. Cameras: see the server-dependencies table. |
 | 5 | Energy | **Done** | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
-| 6 | Health | Recorder | |
-| 7 | Mobility | `car` card | OpenFreeMap tiles load directly in the browser, which is fine. |
+| 6 | Health | **Done** | See "Health and Mobility" above. |
+| 7 | Mobility | **Done** (page); `car` card open | OpenFreeMap tiles load directly in the browser, which is fine. |
 | 8 | Network, System | AdGuard, router, NAS entities | See the server-dependencies table. |
 | 9 | Settings | | Mostly removed (see below). |
 
@@ -126,5 +128,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 2, orders 6 and 7: Health and Mobility page cards, plus the `car` card for the Overview.
-3. Add the Energy cards to the at-home-cards README (that repo has the card docs).
+2. The `car` card for the Overview, then Phase 2 order 8 (Network, System).
+3. Add the Energy, Health and Mobility cards to the at-home-cards README (that repo has the card docs).

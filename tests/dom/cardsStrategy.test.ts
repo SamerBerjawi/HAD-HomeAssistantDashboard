@@ -54,11 +54,24 @@ describe('custom:at-home dashboard strategy', () => {
   });
 
   it('adds the Energy section and view only when HA Energy is set up', () => {
-    const paths = (energy: boolean) => (generateDashboard(hass, energy).views as { path: string }[]).map((v) => v.path).slice(0, 3);
+    const paths = (energy: boolean) => (generateDashboard(hass, { energy }).views as { path: string }[]).map((v) => v.path).slice(0, 3);
     expect(paths(false)).toEqual(['home', 'rooms', 'room-bed']);
     expect(paths(true)).toEqual(['home', 'rooms', 'energy']);
-    const [overview] = generateDashboard({}, true).views as { sections: { cards: { type: string; heading?: string }[] }[] }[];
+    const [overview] = generateDashboard({}, { energy: true }).views as { sections: { cards: { type: string; heading?: string }[] }[] }[];
     expect(overview.sections.map((s) => s.cards.map((c) => c.heading ?? c.type))).toEqual([['Energy', 'custom:at-home-energy-now-card', 'custom:at-home-energy-today-card']]);
+  });
+
+  it('puts Mobility and Health between Media and Vacuums when generate found them', () => {
+    const states = { 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} }, 'vacuum.bot': { entity_id: 'vacuum.bot', attributes: {} } };
+    const views = generateDashboard({ states }, { health: true, mobility: true }).views as { path: string; cards?: { type: string }[] }[];
+    expect(views.map((v) => v.path)).toEqual(['home', 'rooms', 'media', 'mobility', 'health', 'vacuums']);
+    expect(views[4].cards).toEqual([{ type: 'custom:at-home-health-page-card' }]);
+  });
+
+  it('generate looks for Health and Mobility without failing on a bare house', async () => {
+    const Strategy = customElements.get('ll-strategy-dashboard-at-home') as unknown as { generate: (c: unknown, h: unknown) => Promise<{ views: { path: string }[] }> };
+    const { views } = await Strategy.generate({}, { states: { 'light.a': { entity_id: 'light.a', state: 'on', attributes: {} } } });
+    expect(views.map((v) => v.path)).toEqual(['home', 'rooms']);
   });
 
   it('leaves Rooms out of the Overview when there are no areas', () => {

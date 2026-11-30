@@ -20,7 +20,7 @@ export interface Hass {
 }
 type ModelStore = ReturnType<typeof resolveHAGraph> & {
   states:Hass['states']; areas:HAArea[]; floors:HAFloor[]; devices:HADevice[]; entityRegistry:HAEntityRegistryEntry[];
-  rawEntityRegistry:HAEntityRegistryEntry[]; rawDevices:HADevice[]; connectionStatus:'connected'; isLoading:boolean; isLiveMode:boolean;
+  rawStates:Hass['states']; rawEntityRegistry:HAEntityRegistryEntry[]; rawDevices:HADevice[]; connectionStatus:'connected'; isLoading:boolean; isLiveMode:boolean;
   serverUrl:string; selectedWeatherEntityId:string|null; setSelectedWeatherEntityId:(id:string)=>void;
 };
 export const Runtime = createContext<{

@@ -99,10 +99,15 @@ test('the at-home strategy Overview shows the cards the demo can use and opens r
   expect(errors).toEqual([]);
 });
 
-for (const [path, empty] of [['energy', 'Energy isn’t set up yet'], ['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
+// Mobility and Health appear only with a vehicle or a phone's health sensors, which the demo may not have.
+for (const [path, empty, optional] of [['energy', 'Energy isn’t set up yet'], ['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['mobility', 'No vehicles yet', true], ['health', 'No health data yet', true], ['vacuums', 'No vacuums yet']] as const) {
   test(`the at-home strategy has a ${path} panel view with the whole page`, async () => {
     await page.goto(`/${STRATEGY_DASHBOARD}/${path}`);
     const el = card(`${path}-page`);
+    if (optional) {
+      await expect(page.locator('hui-view, hui-panel-view, hui-sections-view').first()).toBeVisible({ timeout: 30_000 });
+      test.skip(!(await el.count()), `the demo has no ${path} data, so the strategy has no ${path} view`);
+    }
     await expect(el).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => el.evaluate((e) => e.shadowRoot?.textContent?.trim().length ?? 0)).toBeGreaterThan(0);
     const text = await el.evaluate((e) => e.shadowRoot?.textContent ?? '');
