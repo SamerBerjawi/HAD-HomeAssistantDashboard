@@ -7,7 +7,7 @@ import roomStyles from './room.css?inline';
 import {RoomCard} from './room';
 import {HostDarkMode} from '../../../src/pro/components/overview/HostDarkMode';
 import {enableShadowDOM} from 'react-stately/private/flags/flags';
-import React,{Suspense,useState,useMemo,useEffect} from 'react';
+import React,{Suspense,lazy,useState,useMemo,useEffect} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {UNSAFE_PortalProvider} from 'react-aria';
 import {Runtime,type Hass} from './runtime';
@@ -51,7 +51,7 @@ const entries=[
   ['light-entity','Light Entity','light',null],['fan-entity','Fan Entity','fan',null],
   ['people','People','person',presenceWidget],['lighting','Lighting','light',lightsWidget],
   ['switches','Switches','switch',switchesWidget],['fans','Fans','fan',fansWidget],['scenes','Scenes','scene',scenesWidget],
-  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
+  ['areas','Areas','area',areasWidget],['room','Room','area',areasWidget],['room-page','Room page','area',areasWidget],['media-page','Media page','media_player',mediaWidget],['vacuums-page','Vacuums page','vacuum',vacuumsWidget],['openings','Doors & windows','binary_sensor',openingsWidget],
   ['weather','Weather','weather',weatherWidget],['thermostat','Thermostat','climate',thermostatWidget],
   ['media','Media','media_player',mediaWidget],['vacuums','Vacuums','vacuum',vacuumsWidget],['cameras','Cameras','camera',camerasWidget],
   ['alarm','Alarm','alarm_control_panel',alarmWidget],['locks','Locks','lock',locksWidget],
@@ -60,14 +60,22 @@ const entries=[
 type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
-function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;page:boolean;widget:WidgetDefinition<unknown>;config:Config;open:()=>void;close:()=>void;item?:string;show:boolean}){
+// Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
+const pages={media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
+type Page='room'|keyof typeof pages;
+const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
+function PageView({page}:{page:keyof typeof pages}){
+  const Page=pages[page];
+  return <div className="min-h-0 overflow-y-auto p-3 sm:p-5"><Suspense fallback={null}><Page/></Suspense></div>;
+}
+function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;page?:Page;widget:WidgetDefinition<unknown>;config:Config;open:()=>void;close:()=>void;item?:string;show:boolean}){
   const model=widget.useModel();
   const Body=resolveDesign(widget,config.design)?.Body;
   const Sheet=widget.Sheet;
   const requestedSize = sizes[config.size as keyof typeof sizes];
   const widgetSize = requestedSize && widget.sizes.includes(requestedSize) ? requestedSize : widget.defaultSize;
   return <>{config.title && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
-    <div className="min-h-0 flex-1">{page ? <RoomPageView area={config.area!}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : Body && <Body model={model} size={widgetSize} onOpenDetails={open}/>}</div>
+    <div className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : Body && <Body model={model} size={widgetSize} onOpenDetails={open}/>}</div>
     {show && Sheet && <Suspense fallback={null}><Sheet model={model} key={item} itemId={item} onClose={close}/></Suspense>}</>;
 }
 function useForecast(hass:Hass,domain:string,selection?:string[]){
@@ -85,7 +93,7 @@ function useForecast(hass:Hass,domain:string,selection?:string[]){
   },[hass.connection,key]);
   return extra;
 }
-function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page:boolean;widget:WidgetDefinition<unknown>|null;domain:string;hass:Hass;config:Config;portal:HTMLElement}){
+function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:Page;widget:WidgetDefinition<unknown>|null;domain:string;hass:Hass;config:Config;portal:HTMLElement}){
   const [sheet,setSheet]=useState<{id?:string;room?:boolean;back?:{id?:string}}|null>(null);
   const predictedStates = usePredictedStates(hass);
   const closeRoom = () => setSheet(sheet?.back ?? null);
@@ -108,7 +116,7 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page:bo
       domainGroups.weather=(domainGroups.weather ?? []).map(e=>forecasts[e.entity_id]
         ? {...e,attributes:{...e.attributes,...forecasts[e.entity_id]}} : e);
     }
-    return {...graph,domainGroups,resolvedAreas,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
+    return {...graph,domainGroups,resolvedAreas,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
   },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain]);
   return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openSubview(id) : setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
     {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
@@ -134,8 +142,9 @@ document.adoptedStyleSheets=[...document.adoptedStyleSheets,properties];
 const picker=(window as Window & {customCards?:{type:string;name:string;description:string;preview:boolean}[]}).customCards??=[];
 for(const [id,label,domain,definition] of entries){
   const type='at-home-'+id+'-card';
+  const page=pageOf(id);
   const defaultSize:Size = id.startsWith('room') || !definition ? '1x1' : presets[definition.defaultSize];
-  const allowedSizes = id==='room' ? undefined : id==='room-page' ? [] : definition?.sizes.map(size => presets[size]);
+  const allowedSizes = id==='room' ? undefined : page ? [] : definition?.sizes.map(size => presets[size]);
   if(customElements.get(type))continue;
   class ProCard extends HTMLElement{
     private root?:Root;
@@ -160,7 +169,7 @@ for(const [id,label,domain,definition] of entries){
       });
     }
     static getConfigElement(){return widgetEditor(label,!definition ? entityDomains(domain) : domain==='person'?['person','device_tracker']:[domain],id,[...definition?.designs??[]],defaultSize,allowedSizes);}
-    getGridOptions(){if(id==='room-page')return {columns:'full' as const};return grid(this.config?.size ?? defaultSize,id==='room' || !definition);}
+    getGridOptions(){if(page)return {columns:'full' as const};return grid(this.config?.size ?? defaultSize,id==='room' || !definition);}
     getCardSize(){if(this.config?.size==='2x0.5')return 2;return (this.config?.size ?? defaultSize).endsWith('2')?7:3;}
     setConfig(config:Config){
       if(id==='room-page' && typeof config.area!=='string')throw Error('Select a room');
@@ -183,12 +192,12 @@ for(const [id,label,domain,definition] of entries){
       const dark=this.api.themes?.darkMode??matchMedia('(prefers-color-scheme: dark)').matches;
       this.mount.className=(dark?'dark ':'')+'pro ahc-mount flex flex-col';
       this.portal.className=(dark?'dark ':'')+'pro';
-      this.mount.dataset.page=id.startsWith('room') || !definition ? 'rooms' : 'overview';
+      this.mount.dataset.page=id.startsWith('room') || !definition ? 'rooms' : page ?? 'overview';
       this.portal.dataset.page=definition?'overview':'rooms';
       this.mount.dataset.theme=this.portal.dataset.theme=dark?'dark':'light';
-      this.root.render(<HostDarkMode.Provider value={dark}><Host room={id==='room'} page={id==='room-page'} widget={definition as WidgetDefinition<unknown>} domain={domain} hass={this.api} config={this.config} portal={this.portal}/></HostDarkMode.Provider>);
+      this.root.render(<HostDarkMode.Provider value={dark}><Host room={id==='room'} page={page} widget={definition as WidgetDefinition<unknown>} domain={domain} hass={this.api} config={this.config} portal={this.portal}/></HostDarkMode.Provider>);
     }
   }
   customElements.define(type,ProCard);
-  if(!picker.some(c=>c.type===type))picker.push({type,name:'At Home '+label,description:!definition?'Control one '+domain+' using its HAD entity tile':id==='room'?'A single HAD room tile with readings and quick actions':id==='room-page'?'A whole HAD room page, for a room subview':definition.designs?.[0].description??label,preview:true});
+  if(!picker.some(c=>c.type===type))picker.push({type,name:'At Home '+label,description:!definition?'Control one '+domain+' using its HAD entity tile':id==='room'?'A single HAD room tile with readings and quick actions':id==='room-page'?'A whole HAD room page, for a room subview':page?'The whole HAD '+label.toLowerCase()+', for a panel view':definition.designs?.[0].description??label,preview:true});
 }

@@ -373,6 +373,13 @@ export function cleanerSources(ctx: HaContext): CleanerSource[] {
     const s = d.entries.some((e) => e.entity_id.startsWith('vacuum.')) ? robot(d, ctx, false) : stick(d, ctx);
     if (s) out.push(s);
   }
+  // A vacuum without a registry entry (no unique_id: YAML, template, the demo) is a bare robot.
+  const known = new Set(ctx.registry.map((e) => e.entity_id));
+  for (const id of Object.keys(ctx.states)) {
+    if (!id.startsWith('vacuum.') || known.has(id)) continue;
+    const s = robot({ id: `state:${id}`, info: null, entries: [{ entity_id: id }] }, ctx, false);
+    if (s) out.push(s);
+  }
   // Robots before sticks, then by name, so the order is stable.
   return out.sort((a, b) => (a.cleaner.kind === b.cleaner.kind ? a.cleaner.name.localeCompare(b.cleaner.name) : a.cleaner.kind === 'robot' ? -1 : 1));
 }

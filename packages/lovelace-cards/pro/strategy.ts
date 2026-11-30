@@ -1,7 +1,8 @@
 /**
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
- * a real HA navigation instead of a dialog.
+ * a real HA navigation instead of a dialog. Media and Vacuums get a panel view with their whole page
+ * when the house has one.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
 import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from '../../../src/pro/lib/overviewSections';
@@ -30,8 +31,15 @@ const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => b
   ['media', 'media', domain('media_player')], ['vacuums', 'vacuums', domain('vacuum')],
 ];
 
-function overviewSections(hass: StrategyHass, areas: Area[]) {
-  const states = Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
+const usable = (hass: StrategyHass) => Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
+
+// Pages that are one composition, each a panel view holding its page card.
+const PAGES = [
+  { title: 'Media', path: 'media', icon: 'mdi:music', uses: domain('media_player') },
+  { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: domain('vacuum') },
+];
+
+function overviewSections(states: State[], areas: Area[]) {
   const cards = OVERVIEW.filter(([, , uses]) => states.some(uses));
   return DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => {
     const members = id === 'rooms'
@@ -50,10 +58,12 @@ export function generateDashboard(hass: StrategyHass) {
   const sections = floors.map((f) => section(f.name, areas.filter((a) => a.floor_id === f.floor_id)));
   const loose = areas.filter((a) => !a.floor_id || !known.has(a.floor_id));
   if (loose.length) sections.push(section(floors.length ? 'Other areas' : 'Rooms', loose));
+  const states = usable(hass);
   return {
     views: [
-      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(hass, areas) },
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas) },
       { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
+      ...PAGES.filter((p) => states.some(p.uses)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],

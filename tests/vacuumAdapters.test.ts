@@ -116,6 +116,13 @@ describe('vacuum adapters · Samsung stick', () => {
     expect(cleanerSources(stick('off'))[0].cleaner.activity).toBe('in-use');
     expect(chores(cleanerSources(stick('on', 'on'))[0].cleaner)[0].todo).toBe('Replace the dust bag');
   });
+
+  it('shows a vacuum with no registry entry as a bare robot', () => {
+    const states = { 'vacuum.yaml_bot': st('vacuum.yaml_bot', 'cleaning', { battery_level: 80 }) };
+    const [s, ...rest] = cleanerSources({ states, registry: [], devices: [], zones: [], now: 0 });
+    expect(rest).toEqual([]);
+    expect(s.cleaner).toMatchObject({ kind: 'robot', activity: 'cleaning', battery: 80 });
+  });
 });
 
 describe('vacuum adapters · words', () => {

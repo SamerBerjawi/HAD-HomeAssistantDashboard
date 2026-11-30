@@ -96,3 +96,15 @@ test('the at-home strategy Overview shows the cards the demo can use and opens r
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+for (const [path, empty] of [['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
+  test(`the at-home strategy has a ${path} panel view with the whole page`, async () => {
+    await page.goto(`/${STRATEGY_DASHBOARD}/${path}`);
+    const el = card(`${path}-page`);
+    await expect(el).toBeVisible({ timeout: 30_000 });
+    await expect.poll(() => el.evaluate((e) => e.shadowRoot?.textContent?.trim().length ?? 0)).toBeGreaterThan(0);
+    expect(await el.evaluate((e) => e.shadowRoot?.textContent ?? '')).not.toContain(empty);
+    await expect(page.locator('hui-error-card')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}

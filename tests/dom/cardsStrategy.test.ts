@@ -46,6 +46,13 @@ describe('custom:at-home dashboard strategy', () => {
     expect(overview.sections[0].cards[1].room_navigation).toBe('subview');
   });
 
+  it('adds a panel view per page the house can use, before the room subviews', () => {
+    const states = { 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} }, 'vacuum.hidden': { entity_id: 'vacuum.hidden', attributes: {} } };
+    const views = generateDashboard({ ...hass, states, entities: { 'vacuum.hidden': { hidden: true } } }).views as Record<string, unknown>[];
+    expect(views.slice(0, 4).map((v) => v.path)).toEqual(['home', 'rooms', 'media', 'room-bed']);
+    expect(views[2]).toMatchObject({ type: 'panel', cards: [{ type: 'custom:at-home-media-page-card' }] });
+  });
+
   it('leaves Rooms out of the Overview when there are no areas', () => {
     const [overview] = generateDashboard({ states: { 'light.a': { entity_id: 'light.a', attributes: {} } } }).views as { sections: { cards: { heading?: string }[] }[] }[];
     expect(overview.sections.map((s) => s.cards[0].heading)).toEqual(['Lights']);
