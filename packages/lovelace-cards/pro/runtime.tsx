@@ -20,7 +20,7 @@ export interface Hass {
 }
 type ModelStore = ReturnType<typeof resolveHAGraph> & {
   states:Hass['states']; areas:HAArea[]; floors:HAFloor[]; devices:HADevice[]; entityRegistry:HAEntityRegistryEntry[];
-  rawEntityRegistry:HAEntityRegistryEntry[]; rawDevices:HADevice[]; connectionStatus:'connected'; isLoading:boolean;
+  rawEntityRegistry:HAEntityRegistryEntry[]; rawDevices:HADevice[]; connectionStatus:'connected'; isLoading:boolean; isLiveMode:boolean;
   serverUrl:string; selectedWeatherEntityId:string|null; setSelectedWeatherEntityId:(id:string)=>void;
 };
 export const Runtime = createContext<{
@@ -33,7 +33,10 @@ export function useRuntime() {
   if (!value) throw Error('Missing AHC widget context');
   return value;
 }
-export function useAutoLayoutStore<T>(select:(state:ModelStore)=>T) {return select(useRuntime().store);}
+// getState() is for code outside render (async energy loads); every card sees the same HA states, so the last one rendered is current.
+let latest:ModelStore|undefined;
+export function useAutoLayoutStore<T>(select:(state:ModelStore)=>T) {latest=useRuntime().store;return select(latest);}
+useAutoLayoutStore.getState=()=>{if(!latest)throw Error('No AHC card has rendered yet');return latest;};
 const ignore = () => {};
 // Photos go to HA's image_upload (part of default_config), so they load on every device and stay out of user data.
 export async function uploadPhoto(hass: Hass, fileOrDataUrl: File | string) {
@@ -84,6 +87,14 @@ export { DEFAULT_USER_CONFIG };
 
 export function useOpenArea() { const {open}=useRuntime(); return (id:string)=>open('room',id); }
 
+/** A view of the current dashboard, the way HA's own navigate() does it: push the path and tell the frontend router. */
+export function openTab(view:string){
+  history.pushState(null,'','/'+location.pathname.split('/')[1]+'/'+view);
+  window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}));
+}
+// HA signs entity pictures (media_player_proxy?token=…), so the URL loads as it is.
+export async function loadHAImageBlob(raw?:string|null) { return resolveHAImageUrl(raw); }
+export function getHAHttpBaseUrl() { return location.origin; }
 export function resolveHAImageUrl(raw?:string|null, serverUrl?:string|null) {
   if (!raw) return '';
   try { return new URL(raw, serverUrl || location.origin).href; } catch { return ''; }

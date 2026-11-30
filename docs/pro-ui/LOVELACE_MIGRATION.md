@@ -34,7 +34,7 @@ Every later card builds on these. Fixing them later means touching every card ag
 
 ## Phase 1: Finish the card catalog
 
-These widgets in `src/pro/widgets` have no card yet: `car`, `energy`, `sensors`, `controls`. The Security batch (`alarm`, `locks`, `motion`, `safety`) shipped on 29 Nov 2026; it also fixed Tailwind's `@property`-based utilities (translate, shadow, ring), which had silently failed inside every card's shadow root until the rules were registered on the document. Port them in batches the way the existing ones were done (an entry in `cards.tsx`, an editor, size presets, a README section). Order them by which page needs them next (Phase 2).
+These widgets in `src/pro/widgets` have no card yet: `car`, `sensors`, `controls`. The Energy batch (`energy-now`, `energy-today`, `energy-flow`) shipped on 30 Nov 2026: their bodies load on first use, so the charts stay out of the startup bundle, and the first Energy card on screen runs the single statistics fetch for all of them. The Security batch (`alarm`, `locks`, `motion`, `safety`) shipped on 29 Nov 2026; it also fixed Tailwind's `@property`-based utilities (translate, shadow, ring), which had silently failed inside every card's shadow root until the rules were registered on the document. Port them in batches the way the existing ones were done (an entry in `cards.tsx`, an editor, size presets, a README section). Order them by which page needs them next (Phase 2).
 
 Each card must meet these rules (add them to the PR template):
 - `setConfig` validates the config and rejects anything unknown. The visual editor and YAML stay equivalent.
@@ -59,6 +59,8 @@ Pages that are one large composition (the Energy flow, System and Network charts
 
 **Media, Vacuums and Security (done 30 Nov 2026).** These pages are one composition each, so they are page cards (`at-home-security-page-card`, `at-home-media-page-card`, `at-home-vacuums-page-card`) that load the HAD page lazily. The strategy adds a `type: panel` view for each, in HAD's nav order (`path: security`, `media`, `vacuums`), only when the house has a visible, non-diagnostic entity for it: an alarm panel, lock, camera, siren or a motion, safety or opening sensor for Security; a media player; a vacuum. The card store now also passes the raw entity registry, the devices, and a connection status (always connected, because HA owns the connection). Vacuums without a registry entry (no unique_id: YAML, template, the demo) now show as plain robots, in HAD as well. Not done yet: the "HA unreachable" page states never show in cards, and HA's own reconnect banner covers that case.
 
+**Energy (done 30 Nov 2026).** The strategy calls `energy/get_prefs` once. When HA's Energy has a source or a device, it adds the Overview's Energy section (Energy now, Energy today) and an Energy panel view (`at-home-energy-page-card`) before Security. The statistics come straight from HA's recorder over the dashboard's connection, so HAD's server is not involved. Porting it fixed the card aliases for older code that imports `haWebSocket`, `useAutoLayoutStore` and `haImageService` by relative path: those had silently loaded HAD's own, never-connected client and store inside the cards. The cards' store now also has `getState()`, for async code. The HA smoke setup saves a grid source from the demo's energy sensor, so CI covers it.
+
 Port in this order, cheapest and most used first:
 
 | Order | Page | Needs | Notes |
@@ -67,7 +69,7 @@ Port in this order, cheapest and most used first:
 | 2 | Overview | **Done** | See "Overview" below. |
 | 3 | Media, Vacuums | **Done** | See "Media and Vacuums" below. |
 | 4 | Security | **Done** | See "Media and Vacuums" below: the same page-card model. Cameras: see the server-dependencies table. |
-| 5 | Energy | `energy` widget, recorder statistics | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
+| 5 | Energy | **Done** | Reads HA's energy preferences (`energy/get_prefs`) so it uses the user's existing Energy setup with no new config. |
 | 6 | Health | Recorder | |
 | 7 | Mobility | `car` card | OpenFreeMap tiles load directly in the browser, which is fine. |
 | 8 | Network, System | AdGuard, router, NAS entities | See the server-dependencies table. |
@@ -124,5 +126,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Phase 1 and Phase 2, order 5: the `energy` card and an Energy page card that reads `energy/get_prefs`.
-3. Phase 2, orders 6 and 7: Health and Mobility page cards (Mobility needs the `car` card for the Overview).
+2. Phase 2, orders 6 and 7: Health and Mobility page cards, plus the `car` card for the Overview.
+3. Add the Energy cards to the at-home-cards README (that repo has the card docs).

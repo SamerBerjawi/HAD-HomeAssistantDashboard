@@ -10,7 +10,7 @@ import {enableShadowDOM} from 'react-stately/private/flags/flags';
 import React,{Suspense,lazy,useState,useMemo,useEffect} from 'react';
 import {createRoot,type Root} from 'react-dom/client';
 import {UNSAFE_PortalProvider} from 'react-aria';
-import {Runtime,type Hass} from './runtime';
+import {Runtime,openTab,type Hass} from './runtime';
 import {setConnection} from './request';
 import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
 import {dashboardGraph} from './graph';
@@ -35,9 +35,16 @@ import {alarmWidget} from '../../../src/pro/widgets/alarm';
 import {locksWidget} from '../../../src/pro/widgets/locks';
 import {motionWidget} from '../../../src/pro/widgets/motion';
 import {safetyWidget} from '../../../src/pro/widgets/safety';
+import {energyWidgets} from '../../../src/pro/widgets/energy/widgets';
 
 
 enableShadowDOM();
+// Energy bodies load on first use: their charts would add about 20 KB gzipped to every dashboard.
+const {energyNowWidget,energyTodayWidget,energyFlowWidget}=energyWidgets({
+  now:lazy(()=>import('../../../src/pro/widgets/energy/EnergyNowCard')),
+  today:lazy(()=>import('../../../src/pro/widgets/energy/EnergyTodayCard')),
+  flow:lazy(()=>import('../../../src/pro/widgets/energy/EnergyFlowCard')),
+});
 
 const entries=[
   ['camera-entity','Camera Entity','camera',null],
@@ -56,17 +63,29 @@ const entries=[
   ['media','Media','media_player',mediaWidget],['vacuums','Vacuums','vacuum',vacuumsWidget],['cameras','Cameras','camera',camerasWidget],
   ['alarm','Alarm','alarm_control_panel',alarmWidget],['locks','Locks','lock',locksWidget],
   ['motion','Motion','binary_sensor',motionWidget],['safety','Safety','binary_sensor',safetyWidget],
+  ['energy-now','Energy now','energy',energyNowWidget],['energy-today','Energy today','energy',energyTodayWidget],['energy-flow','Energy flow','energy',energyFlowWidget],
+  ['energy-page','Energy page','energy',energyNowWidget],
 ] as const;
 type Config=EntityOptions & {room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
-const pages={security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
+const pages={energy:lazy(()=>import('../../../src/pro/pages/ProEnergy')),security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
 type Page='room'|keyof typeof pages;
 const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
 function PageView({page}:{page:keyof typeof pages}){
   const Page=pages[page];
   return <div className="min-h-0 overflow-y-auto p-3 sm:p-5"><Suspense fallback={null}><Page/></Suspense></div>;
+}
+const EnergyDataBridge=lazy(()=>import('../../../src/pro/widgets/energy/EnergyDataBridge').then(m=>({default:m.EnergyDataBridge})));
+// One energy fetch for the whole dashboard: the first energy card on screen runs it, for all of them (they share energyStore).
+// shortcut: if that card is removed while others stay, they stop updating until the view reloads; fine for views, upgrade if edit mode shows it.
+let energyOwner:symbol|null=null;
+function EnergyData(){
+  const [me]=useState(()=>Symbol());
+  const [owner,setOwner]=useState(false);
+  useEffect(()=>{if(!energyOwner){energyOwner=me;setOwner(true);}return ()=>{if(energyOwner===me)energyOwner=null;};},[me]);
+  return owner ? <Suspense fallback={null}><EnergyDataBridge/></Suspense> : null;
 }
 function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;page?:Page;widget:WidgetDefinition<unknown>;config:Config;open:()=>void;close:()=>void;item?:string;show:boolean}){
   const model=widget.useModel();
@@ -74,8 +93,8 @@ function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;pag
   const Sheet=widget.Sheet;
   const requestedSize = sizes[config.size as keyof typeof sizes];
   const widgetSize = requestedSize && widget.sizes.includes(requestedSize) ? requestedSize : widget.defaultSize;
-  return <>{config.title && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
-    <div className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : Body && <Body model={model} size={widgetSize} onOpenDetails={open}/>}</div>
+  return <>{widget.section==='energy' && !page && <EnergyData/>}{config.title && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
+    <div className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : Body && <Suspense fallback={null}><Body model={model} size={widgetSize} onOpenDetails={open}/></Suspense>}</div>
     {show && Sheet && <Suspense fallback={null}><Sheet model={model} key={item} itemId={item} onClose={close}/></Suspense>}</>;
 }
 function useForecast(hass:Hass,domain:string,selection?:string[]){
@@ -116,18 +135,13 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
       domainGroups.weather=(domainGroups.weather ?? []).map(e=>forecasts[e.entity_id]
         ? {...e,attributes:{...e.attributes,...forecasts[e.entity_id]}} : e);
     }
-    return {...graph,domainGroups,resolvedAreas,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
+    return {...graph,domainGroups,resolvedAreas,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,isLiveMode:true,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
   },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain]);
-  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openSubview(id) : setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
+  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:prefs,report,open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openTab('room-'+id) : setSheet(previous=>({id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
     {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
     {sheet?.room && sheet.id && <RoomPageDialog area={sheet.id} onClose={closeRoom}/>}
     {error && <button role="alert" onClick={()=>report('')}>{error}</button>}
   </UNSAFE_PortalProvider></Runtime.Provider>;
-}
-// HA's own navigate(): push the path and tell the frontend router.
-function openSubview(area:string){
-  history.pushState(null,'','/'+location.pathname.split('/')[1]+'/room-'+area);
-  window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}));
 }
 const font=new FontFace('Plus Jakarta Sans Variable','url('+fontUrl+')',{weight:'200 800'});
 document.fonts.add(font);

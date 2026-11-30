@@ -88,7 +88,9 @@ test('Tailwind utilities that need @property work inside the shadow roots', asyn
 test('the at-home strategy Overview shows the cards the demo can use and opens rooms as subviews', async () => {
   await page.goto(`/${STRATEGY_DASHBOARD}/home`);
   await expect(card('lighting')).toBeVisible({ timeout: 30_000 });
-  for (const id of ['areas', 'thermostat', 'locks', 'media']) await expect(card(id)).toHaveCount(1);
+  for (const id of ['areas', 'thermostat', 'locks', 'media', 'energy-now', 'energy-today']) await expect(card(id)).toHaveCount(1);
+  // The setup's grid source: the cards load HA's energy statistics, not the "unavailable" fallback.
+  await expect.poll(() => card('energy-now').evaluate((e) => e.shadowRoot?.textContent ?? '')).toContain('Home now');
   await expect(page.locator('hui-error-card')).toHaveCount(0);
   await card('areas').getByRole('button', { name: /^Open (?!.* details$)/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${STRATEGY_DASHBOARD}/room-[^/]+$`));
@@ -97,13 +99,15 @@ test('the at-home strategy Overview shows the cards the demo can use and opens r
   expect(errors).toEqual([]);
 });
 
-for (const [path, empty] of [['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
+for (const [path, empty] of [['energy', 'Energy isn’t set up yet'], ['security', 'No security devices yet'], ['media', 'No speakers or TVs yet'], ['vacuums', 'No vacuums yet']]) {
   test(`the at-home strategy has a ${path} panel view with the whole page`, async () => {
     await page.goto(`/${STRATEGY_DASHBOARD}/${path}`);
     const el = card(`${path}-page`);
     await expect(el).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => el.evaluate((e) => e.shadowRoot?.textContent?.trim().length ?? 0)).toBeGreaterThan(0);
-    expect(await el.evaluate((e) => e.shadowRoot?.textContent ?? '')).not.toContain(empty);
+    const text = await el.evaluate((e) => e.shadowRoot?.textContent ?? '');
+    expect(text).not.toContain(empty);
+    expect(text).not.toContain('Can’t reach Home Assistant');
     await expect(page.locator('hui-error-card')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

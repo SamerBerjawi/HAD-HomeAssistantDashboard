@@ -9,6 +9,9 @@ export default defineConfig({
     {find:/^@\/(store\/useAutoLayoutStore|contexts\/ConfigContext|lib\/cameraSources|services\/haImageService)$/,replacement:adapter('runtime.tsx')},
     {find:/^\.\.?\/(?:.*\/)?(useServiceCall|useHaPicture|useSheetParam|useLayoutScope|shared\/navigate)$/,replacement:adapter('runtime.tsx')},
     {find:'@/services/haWebSocket',replacement:adapter('request.ts')},
+    // Relative imports of the same modules (older code under src/hooks and src/services).
+    {find:/^(?:\.\.?\/)+(?:store\/useAutoLayoutStore|(?:services\/)?haImageService)$/,replacement:adapter('runtime.tsx')},
+    {find:/^(?:\.\.?\/)+(?:services\/)?haWebSocket$/,replacement:adapter('request.ts')},
     {find:/^(?:\.\.\/)+components\/security\/ProCameraPlayer$/,replacement:adapter('camera.tsx')},
     {find:'@/services/cameraIntegrationService',replacement:adapter('camera.tsx')},
     {find:'@',replacement:resolve('src')},

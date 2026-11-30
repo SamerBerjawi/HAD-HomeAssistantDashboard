@@ -1,7 +1,7 @@
 /**
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
- * a real HA navigation instead of a dialog. Security, Media and Vacuums get a panel view with their whole page
+ * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media and Vacuums get a panel view with their whole page
  * when the house has one.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
@@ -13,12 +13,14 @@ type State = { entity_id: string; attributes: { device_class?: string } };
 type StrategyHass = {
   areas?: Record<string, Area>; floors?: Record<string, Floor>; states?: Record<string, State>;
   entities?: Record<string, { hidden?: boolean; entity_category?: string | null }>;
+  callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
 };
+type EnergyPrefs = { energy_sources?: unknown[]; device_consumption?: unknown[] };
 
 const domain = (...domains: string[]) => (s: State) => domains.includes(s.entity_id.split('.')[0]);
 const sensor = (classes: Set<string>) => (s: State) => s.entity_id.startsWith('binary_sensor.') && classes.has(s.attributes.device_class ?? '');
 
-// Overview cards in HAD's section order (energy and car have no card yet), with what makes one useful.
+// Overview cards in HAD's section order (car has no card yet), with what makes one useful. Energy cards depend on HA's Energy setup.
 // shortcut: motion/safety/openings match by device class only, while the widgets also match by name; fine until a user misses one.
 const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => boolean][] = [
   ['weather', 'climate', domain('weather')], ['thermostat', 'climate', domain('climate')], ['fans', 'climate', domain('fan')],
@@ -33,17 +35,19 @@ const OVERVIEW: [card: string, section: OverviewSectionId, uses: (s: State) => b
 
 const usable = (hass: StrategyHass) => Object.values(hass.states ?? {}).filter((s) => !hass.entities?.[s.entity_id]?.hidden && !hass.entities?.[s.entity_id]?.entity_category);
 
-// Pages that are one composition, each a panel view holding its page card.
-const SECURITY = [domain('alarm_control_panel', 'lock', 'camera', 'siren'), sensor(MOTION_CLASSES), sensor(SAFETY_CLASSES), sensor(OPENING_CLASSES)];
-// In HAD's nav order.
-const PAGES = [
-  { title: 'Security', path: 'security', icon: 'mdi:shield-home', uses: (s: State) => SECURITY.some((uses) => uses(s)) },
-  { title: 'Media', path: 'media', icon: 'mdi:music', uses: domain('media_player') },
-  { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: domain('vacuum') },
+const ENERGY: [string, OverviewSectionId, unknown][] = [['energy-now', 'energy', null], ['energy-today', 'energy', null]];
+
+// Pages that are one composition, each a panel view holding its page card, in HAD's nav order.
+const any = (...tests: ((s: State) => boolean)[]) => (states: State[]) => states.some((s) => tests.some((t) => t(s)));
+const PAGES: { title: string; path: string; icon: string; uses: (states: State[], energy: boolean) => boolean }[] = [
+  { title: 'Energy', path: 'energy', icon: 'mdi:lightning-bolt', uses: (_, energy) => energy },
+  { title: 'Security', path: 'security', icon: 'mdi:shield-home', uses: any(domain('alarm_control_panel', 'lock', 'camera', 'siren'), sensor(MOTION_CLASSES), sensor(SAFETY_CLASSES), sensor(OPENING_CLASSES)) },
+  { title: 'Media', path: 'media', icon: 'mdi:music', uses: any(domain('media_player')) },
+  { title: 'Vacuums', path: 'vacuums', icon: 'mdi:robot-vacuum', uses: any(domain('vacuum')) },
 ];
 
-function overviewSections(states: State[], areas: Area[]) {
-  const cards = OVERVIEW.filter(([, , uses]) => states.some(uses));
+function overviewSections(states: State[], areas: Area[], energy: boolean) {
+  const cards = [...OVERVIEW.filter(([, , uses]) => states.some(uses)), ...(energy ? ENERGY : [])];
   return DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => {
     const members = id === 'rooms'
       ? (areas.length ? [{ type: 'custom:at-home-areas-card', room_navigation: 'subview' }] : [])
@@ -52,7 +56,8 @@ function overviewSections(states: State[], areas: Area[]) {
   }).filter((s) => s.cards.length > 1);
 }
 
-export function generateDashboard(hass: StrategyHass) {
+/** `energy`: HA's Energy dashboard is set up (it has a source or a device). */
+export function generateDashboard(hass: StrategyHass, energy = false) {
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const floors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
   const room = (area: Area) => ({ type: 'custom:at-home-room-card', area: area.area_id, room_navigation: 'subview' });
@@ -64,9 +69,9 @@ export function generateDashboard(hass: StrategyHass) {
   const states = usable(hass);
   return {
     views: [
-      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas) },
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, energy) },
       { title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) },
-      ...PAGES.filter((p) => states.some(p.uses)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
+      ...PAGES.filter((p) => p.uses(states, energy)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],
@@ -78,6 +83,9 @@ export function generateDashboard(hass: StrategyHass) {
 const tag = 'll-strategy-dashboard-at-home';
 if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
-    static async generate(_config: unknown, hass: StrategyHass) { return generateDashboard(hass); }
+    static async generate(_config: unknown, hass: StrategyHass) {
+      const prefs = await hass.callWS?.<EnergyPrefs>({ type: 'energy/get_prefs' }).catch(() => null);
+      return generateDashboard(hass, !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length));
+    }
   });
 }

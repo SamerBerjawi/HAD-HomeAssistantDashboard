@@ -53,6 +53,14 @@ describe('custom:at-home dashboard strategy', () => {
     expect(views[3]).toMatchObject({ type: 'panel', cards: [{ type: 'custom:at-home-media-page-card' }] });
   });
 
+  it('adds the Energy section and view only when HA Energy is set up', () => {
+    const paths = (energy: boolean) => (generateDashboard(hass, energy).views as { path: string }[]).map((v) => v.path).slice(0, 3);
+    expect(paths(false)).toEqual(['home', 'rooms', 'room-bed']);
+    expect(paths(true)).toEqual(['home', 'rooms', 'energy']);
+    const [overview] = generateDashboard({}, true).views as { sections: { cards: { type: string; heading?: string }[] }[] }[];
+    expect(overview.sections.map((s) => s.cards.map((c) => c.heading ?? c.type))).toEqual([['Energy', 'custom:at-home-energy-now-card', 'custom:at-home-energy-today-card']]);
+  });
+
   it('leaves Rooms out of the Overview when there are no areas', () => {
     const [overview] = generateDashboard({ states: { 'light.a': { entity_id: 'light.a', attributes: {} } } }).views as { sections: { cards: { heading?: string }[] }[] }[];
     expect(overview.sections.map((s) => s.cards[0].heading)).toEqual(['Lights']);

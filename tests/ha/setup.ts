@@ -19,7 +19,7 @@ export const CARDS: Record<string, string | null> = {
   'camera-entity': 'camera', 'opening-entity': 'binary_sensor', 'media-player-entity': 'media_player', 'vacuum-entity': 'vacuum',
   'climate-entity': 'climate', 'cover-entity': 'cover', 'reading-entity': 'sensor', 'switch-entity': 'switch', 'scene-entity': 'scene',
   'light-entity': 'light', 'fan-entity': 'fan',
-  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, 'security-page': null, 'media-page': null, 'vacuums-page': null, openings: null,
+  people: null, lighting: null, switches: null, fans: null, scenes: null, areas: null, room: null, 'room-page': null, 'energy-now': null, 'energy-today': null, 'energy-flow': null, 'energy-page': null, 'security-page': null, 'media-page': null, 'vacuums-page': null, openings: null,
   weather: null, thermostat: null, media: null, vacuums: null, cameras: null,
   alarm: null, locks: null, motion: null, safety: null,
 };
@@ -114,6 +114,12 @@ export default async function setup() {
       states = await ha.call<State[]>({ type: 'get_states' });
     }
     if (!states.some((s) => s.entity_id.startsWith('light.'))) throw Error('The demo integration did not load');
+    // The demo has energy sensors but no Energy setup; a grid source gives the Energy cards and view data.
+    const energySensor = states.find((s) => s.attributes.device_class === 'energy' && s.attributes.unit_of_measurement === 'kWh');
+    const prefs = await ha.call({ type: 'energy/get_prefs' }).catch(() => null);
+    if (!prefs && energySensor) {
+      await ha.call({ type: 'energy/save_prefs', energy_sources: [{ type: 'grid', flow_from: [{ stat_energy_from: energySensor.entity_id, stat_cost: null, entity_energy_price: null, number_energy_price: null }], flow_to: [], cost_adjustment_day: 0 }] });
+    }
     const areas = await ha.call<{ area_id: string }[]>({ type: 'config/area_registry/list' });
     const entities: Record<string, string | null> = {};
     const sections = Object.entries(CARDS).map(([id, domain]) => {
