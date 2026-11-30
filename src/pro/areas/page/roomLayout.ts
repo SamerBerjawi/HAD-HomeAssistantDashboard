@@ -65,6 +65,8 @@ export interface RoomItem {
   size: Record<Device, TileSize>;
   /** Starts in the Hidden tray (one of a car's less used entities): there to add, not shown. */
   hidden?: boolean;
+  /** Starts full width (a page card). */
+  full?: boolean;
 }
 
 export interface RoomLayout {
@@ -86,22 +88,25 @@ export interface RoomLayout {
   /** Declarative conditional visibility rules per section and tile key. */
   sectionRules?: Record<string, VisibilityRuleSet>;
   cardRules?: Record<string, VisibilityRuleSet>;
+  /** Page cards shown across the whole width at their own height (other pages, not rooms). */
+  full?: string[];
 }
 
 export function itemDefaultSize(item: RoomItem, device: AnyDevice): TileSize {
   return device === 'phone' ? item.size.phone : item.size.wide;
 }
 
-export function defaultLayout(items: readonly RoomItem[], device: AnyDevice): RoomLayout {
+export function defaultLayout(items: readonly RoomItem[], device: AnyDevice, sectionIds: readonly SectionId[] = SECTION_ORDER): RoomLayout {
   const order: RoomLayout['order'] = {};
   for (const it of items) (order[it.section] ??= []).push(it.key);
   return {
-    sectionOrder: SECTION_ORDER.filter((s) => order[s]?.length),
+    sectionOrder: sectionIds.filter((s) => order[s]?.length),
     order,
     sizes: Object.fromEntries(items.map((it) => [it.key, itemDefaultSize(it, device)])),
     hidden: items.filter((it) => it.hidden).map((it) => it.key),
     collapsed: [],
-    pinned: []
+    pinned: [],
+    ...(items.some((it) => it.full) ? { full: items.filter((it) => it.full).map((it) => it.key) } : {})
   };
 }
 
@@ -141,6 +146,7 @@ export function moveBy(l: RoomLayout, key: string, dir: -1 | 1): RoomLayout {
 export const setSize = (l: RoomLayout, key: string, size: TileSize): RoomLayout => ({ ...l, sizes: { ...l.sizes, [key]: size } });
 export const hide = (l: RoomLayout, key: string): RoomLayout => (l.hidden.includes(key) ? l : { ...l, hidden: [...l.hidden, key], pinned: l.pinned.filter((k) => k !== key) });
 export const show = (l: RoomLayout, key: string): RoomLayout => ({ ...l, hidden: l.hidden.filter((k) => k !== key) });
+export const toggleFull = (l: RoomLayout, key: string): RoomLayout => ({ ...l, full: l.full?.includes(key) ? l.full.filter((k) => k !== key) : [...(l.full ?? []), key] });
 export const togglePin = (l: RoomLayout, key: string): RoomLayout => ({ ...l, pinned: l.pinned.includes(key) ? l.pinned.filter((k) => k !== key) : [...l.pinned, key] });
 export const toggleCollapsed = (l: RoomLayout, s: SectionId): RoomLayout => ({ ...l, collapsed: l.collapsed.includes(s) ? l.collapsed.filter((x) => x !== s) : [...l.collapsed, s] });
 
@@ -268,8 +274,8 @@ export const isDirty = (a: RoomLayout, b: RoomLayout) => JSON.stringify(a) !== J
  * A saved layout fitted to the room as it is now: drops absent tiles, appends new tiles to their
  * section, preserves custom sections, cross-section overrides, and rail orders.
  */
-export function reconcile(saved: RoomLayout | null | undefined, items: readonly RoomItem[], device: AnyDevice): RoomLayout {
-  const fresh = defaultLayout(items, device);
+export function reconcile(saved: RoomLayout | null | undefined, items: readonly RoomItem[], device: AnyDevice, sectionIds: readonly SectionId[] = SECTION_ORDER): RoomLayout {
+  const fresh = defaultLayout(items, device, sectionIds);
   if (!saved || typeof saved !== 'object') return fresh;
   const here = new Map(items.map((it) => [it.key, it]));
 
@@ -284,7 +290,7 @@ export function reconcile(saved: RoomLayout | null | undefined, items: readonly 
       customSections.push({ id: c.id, title });
     }
   }
-  const validSectionIds = new Set<string>([...SECTION_ORDER, ...customIds]);
+  const validSectionIds = new Set<string>([...sectionIds, ...customIds]);
 
   const sectionOverrides: Record<string, SectionId> = {};
   if (saved.sectionOverrides && typeof saved.sectionOverrides === 'object' && !Array.isArray(saved.sectionOverrides)) {
@@ -315,9 +321,9 @@ export function reconcile(saved: RoomLayout | null | undefined, items: readonly 
   const present = new Set(Object.keys(order) as SectionId[]);
   const savedOrder = (Array.isArray(saved.sectionOrder) ? saved.sectionOrder : []).filter((s) => present.has(s));
   const sectionOrder = [...savedOrder];
-  for (const s of SECTION_ORDER) {
+  for (const s of sectionIds) {
     if (!present.has(s) || sectionOrder.includes(s)) continue;
-    const after = SECTION_ORDER.slice(SECTION_ORDER.indexOf(s) + 1).find((x) => sectionOrder.includes(x));
+    const after = sectionIds.slice(sectionIds.indexOf(s) + 1).find((x) => sectionOrder.includes(x));
     sectionOrder.splice(after ? sectionOrder.indexOf(after) : sectionOrder.length, 0, s);
   }
   for (const c of customSections) {
@@ -339,6 +345,7 @@ export function reconcile(saved: RoomLayout | null | undefined, items: readonly 
     sizes,
     hidden: [...keep(saved.hidden), ...items.filter((it) => it.hidden && !placed.has(it.key)).map((it) => it.key)],
     pinned: keep(saved.pinned),
+    ...(Array.isArray(saved.full) ? { full: keep(saved.full) } : fresh.full ? { full: fresh.full } : {}),
     collapsed: Array.isArray(saved.collapsed) ? saved.collapsed.filter((s): s is SectionId => validSectionIds.has(s)) : fresh.collapsed,
     ...(customSections.length > 0 ? { customSections } : {}),
     ...(Object.keys(sectionOverrides).length > 0 ? { sectionOverrides } : {}),
@@ -402,8 +409,8 @@ export function areaLayoutResetPatch(areaId: string, device: AnyDevice): Record<
 }
 
 /** Adapts an existing room layout to another device class, validating tile keys and sizes. */
-export function copyRoomLayout(source: RoomLayout, items: readonly RoomItem[], targetDevice: AnyDevice): RoomLayout {
-  return reconcile(structuredClone(source), items, targetDevice);
+export function copyRoomLayout(source: RoomLayout, items: readonly RoomItem[], targetDevice: AnyDevice, sectionIds?: readonly SectionId[]): RoomLayout {
+  return reconcile(structuredClone(source), items, targetDevice, sectionIds);
 }
 
 /** Applies one room's section order, custom sections, and collapsed state onto another room's items. */

@@ -66,7 +66,9 @@ export function useAreaLayout(
   areaId: string,
   items: readonly RoomItem[],
   device: AreaDevice,
-  init: (l: RoomLayout) => RoomLayout = same
+  init: (l: RoomLayout) => RoomLayout = same,
+  /** Another page's sections, in their default order (rooms use SECTION_ORDER). */
+  sectionIds?: readonly SectionId[]
 ): AreaLayoutEditor {
   const { effectivePrefs, saveScopedPrefs } = useLayoutScope();
   const [localCollapsedTick, setLocalCollapsedTick] = useState(0);
@@ -75,9 +77,9 @@ export function useAreaLayout(
     (d: AreaDevice): RoomLayout => {
       const roomMode = effectivePrefs.roomModes?.[areaId];
       const stored = roomMode === 'auto' ? null : readAreaLayout(effectivePrefs, areaId, d);
-      return stored ? reconcile(stored, items, d) : init(defaultLayout(items, d));
+      return stored ? reconcile(stored, items, d, sectionIds) : init(defaultLayout(items, d, sectionIds));
     },
-    [effectivePrefs, areaId, items, init]
+    [effectivePrefs, areaId, items, init, sectionIds]
   );
 
   const mode: LayoutMode = useMemo(() => {
@@ -156,9 +158,9 @@ export function useAreaLayout(
   const copyFromDevice = useCallback(
     (source: AreaDevice) => {
       const sourceLayout = histories?.[source]?.present ?? getPersistedForDevice(source);
-      update(() => copyRoomLayout(sourceLayout, items, device));
+      update(() => copyRoomLayout(sourceLayout, items, device, sectionIds));
     },
-    [histories, getPersistedForDevice, update, items, device]
+    [histories, getPersistedForDevice, update, items, device, sectionIds]
   );
 
   const save = useCallback(() => {
@@ -186,8 +188,8 @@ export function useAreaLayout(
   }, [histories, areaId, getPersistedForDevice, saveScopedPrefs]);
 
   const reset = useCallback(() => {
-    update(() => init(defaultLayout(items, device)));
-  }, [update, init, items, device]);
+    update(() => init(defaultLayout(items, device, sectionIds)));
+  }, [update, init, items, device, sectionIds]);
 
   const resetToAuto = useCallback(async () => {
     const resetPatch = areaLayoutResetPatch(areaId, device);

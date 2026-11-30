@@ -90,7 +90,7 @@ function useLiveHost(): HostView | null {
 
 /** Your router with the recorder's day of comings and goings; its buttons work, as on the live page. */
 function useLiveRouter(): RouterView | null {
-  const net = useNetworkHome('router');
+  const net = useNetworkHome();
   return useMemo(
     () => (net.router ? { r: net.router, presence: net.presence, loading: net.loadingHistory, act: { toggle: net.toggle, press: net.press, service: net.routerService, pauseForAdmin: net.pauseForAdmin } } : null),
     [net.router, net.presence, net.loadingHistory, net.toggle, net.press, net.routerService, net.pauseForAdmin]
@@ -99,12 +99,12 @@ function useLiveRouter(): RouterView | null {
 
 /** Your AdGuard Home with the recorder's history; its switches and list services work, as on the live page. */
 function useLiveAdGuard(): AdGuardView | null {
-  const net = useNetworkHome('adguard');
+  const net = useNetworkHome();
   return useMemo(() => (net.adguard ? { a: net.adguard, history: net.adguardHistory, loading: net.loadingHistory, act: { toggle: net.toggle, service: net.adguardService } } : null), [net.adguard, net.adguardHistory, net.loadingHistory, net.toggle, net.adguardService]);
 }
 /** Your speed test with the recorder's history; Run a test works (asked first). */
 function useLiveSpeed(): SpeedView | null {
-  const net = useNetworkHome('speed');
+  const net = useNetworkHome();
   return useMemo(() => (net.speed ? { s: net.speed, history: net.speedHistory, loading: net.loadingHistory, act: { run: net.runTest } } : null), [net.speed, net.speedHistory, net.loadingHistory, net.runTest]);
 }
 interface Live {

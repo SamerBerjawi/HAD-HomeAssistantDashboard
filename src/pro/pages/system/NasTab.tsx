@@ -5,19 +5,20 @@
  * NAS front, the processor and memory spec sheet, three throughput charts, the fan dials. Storage:
  * the pool Ring, volume Gauges, disk Sleds. Every power button asks first, as in classic.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DatabaseIcon, HardDriveIcon } from '@hugeicons/core-free-icons';
 import type { NasHome } from '../../hooks/useNasHome';
 import type { NasStorageView } from '../../lib/system/nas';
 import { Confirm, type Ask } from './pageStates';
-import { Section } from './systemKit';
+import { Section, type Part } from './systemKit';
 import { FansDials, ThroughputCards } from './studio/ActivityConcepts';
 import { DisksSleds } from './studio/DiskConcepts';
 import { ComputeSheet, StatusLine, nasActions } from './studio/OverviewConcepts';
 import { PoolRing } from './studio/PoolConcepts';
 import { VolumeGauges } from './studio/VolumeConcepts';
 
-export default function NasTab({ nas }: { nas: NasHome }) {
+/** The NAS's parts, plus the confirm dialog its power buttons open (rendered once by the page). */
+export function useNasParts({ nas }: { nas: NasHome }): { parts: Part[]; dialog: ReactNode } {
   const { model: m, press, choose } = nas;
   const [ask, setAsk] = useState<Ask | null>(null);
   // Every button asks first, as in classic.
@@ -32,34 +33,30 @@ export default function NasTab({ nas }: { nas: NasHome }) {
     }
   };
 
-  return (
-    <div className="flex flex-col gap-7">
+  const parts: Part[] = [
+    { id: 'nas-overview', title: m.name || 'NAS', node: (
       <Section id="nas-overview" title={m.name || 'NAS'} summary={[m.model, m.os].filter(Boolean).join(' · ')} icon={DatabaseIcon}>
         <StatusLine v={v} />
         {m.cpu != null || m.ram != null ? <ComputeSheet v={v} /> : null}
         <ThroughputCards v={v} />
         {m.fanMode || m.powerMode || m.fans.cpu || m.fans.device ? <FansDials v={v} /> : null}
       </Section>
-
-      {m.pool ? (
+    ) },
+    ...(m.pool ? [{ id: 'nas-pool', title: 'Storage pool', node: (
         <Section id="nas-pool" title="Storage pool" summary={[m.pool.name, m.pool.level].filter(Boolean).join(' · ')} icon={DatabaseIcon}>
           <PoolRing v={v} />
         </Section>
-      ) : null}
-
-      {m.volume ? (
+    ) }] : []),
+    ...(m.volume ? [{ id: 'nas-volume', title: 'Volume', node: (
         <Section id="nas-volume" title="Volume" summary={[m.volume.filesystem, m.volume.total].filter(Boolean).join(' · ')} icon={HardDriveIcon}>
           <VolumeGauges v={v} />
         </Section>
-      ) : null}
-
-      {m.disks.length || m.bays ? (
+    ) }] : []),
+    ...(m.disks.length || m.bays ? [{ id: 'nas-disks', title: 'Disks', node: (
         <Section id="nas-disks" title="Disks" summary={`${m.disks.length}${m.bays ? ` of ${m.bays}` : ''} bays in use`} icon={HardDriveIcon}>
           <DisksSleds v={v} onAdopt={m.buttons.adopt ? () => v.act?.press(m.buttons.adopt!) : undefined} />
         </Section>
-      ) : null}
-
-      <Confirm ask={ask} onClose={() => setAsk(null)} onConfirm={(a) => press(a.id)} page="system" />
-    </div>
-  );
+    ) }] : [])
+  ];
+  return { parts, dialog: <Confirm ask={ask} onClose={() => setAsk(null)} onConfirm={(a) => press(a.id)} page="system" /> };
 }

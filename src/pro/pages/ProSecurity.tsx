@@ -4,8 +4,10 @@
  * below (Stage + filmstrip, live over WebRTC), then the devices that want a look and everything
  * else in tabs (Today is a tab). The same layout on phone and desktop. Loading, empty and
  * "HA unreachable" states as reviewed in the studio's round 6.
+ * Since 2026-11-30 every part is a card the user arranges with Customize page (`CustomPage`): Status,
+ * Cameras, Today, and each device in its kind's section; "Needs a look" is left to the Status card.
  */
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import type { ResolvedEntity } from '@/types';
@@ -14,8 +16,11 @@ import { useSecurityHome } from '../hooks/useSecurityHome';
 import { useBoxSize } from '../widgets/shared/useBoxSize';
 import { cn } from '@/lib/utils';
 import SecurityHero from './security/SecurityHero';
-import { CamerasStage, StillView, type CameraViewProps } from './security/CameraStage';
-import { DevicesTabs } from './security/SecurityDevices';
+import { Stage, StillView, type CameraViewProps } from './security/CameraStage';
+import { KINDS, SecurityTile, sizeOf, TodayList } from './security/SecurityDevices';
+import { TILE_SIZES, type TileSize } from '../areas/tileTypes';
+import { Boxed } from './layout/Boxed';
+import { CustomPage, type PageCard, type PageSection } from './layout/CustomPage';
 import { SecurityEmpty, SecurityError, SecurityLoading } from './security/SecurityStates';
 
 const CameraEntities = createContext<Record<string, ResolvedEntity>>({});
@@ -44,13 +49,31 @@ export default function ProSecurity() {
     if (url && token) haWebSocketService.connect(url, token, true);
   };
 
-  const page = (
-    <div className="flex flex-col gap-6">
-      <SecurityHero home={home} width={width} act={act} />
-      {home.cameras.length ? <CamerasStage home={home} width={width} View={LiveView} /> : null}
-      {home.devices.length ? <DevicesTabs home={home} width={width} act={act} /> : null}
-    </div>
-  );
+  // A card at full width gets the page's width; in a grid cell, its own.
+  const fit = (full: boolean, draw: (w: number) => ReactNode) => (full ? draw(width) : <Boxed>{draw}</Boxed>);
+  const sections: PageSection[] = [
+    { id: 'status', title: 'Status', bare: true },
+    { id: 'cameras', title: 'Cameras', bare: true },
+    ...KINDS.map((k) => ({ id: k.kind, title: k.title })),
+    { id: 'today', title: 'Today', bare: true }
+  ];
+  const cards: PageCard[] = [
+    { key: 'status', section: 'status', name: 'Status', sizes: ['l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <div className="h-full [&>section]:min-h-full"><SecurityHero home={home} width={w} act={act} /></div>) },
+    ...(home.cameras.length
+      ? [{ key: 'cameras', section: 'cameras', name: 'Cameras', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <Stage home={home} width={w} View={LiveView} />) } satisfies PageCard]
+      : []),
+    ...home.devices.map((d) => ({
+      key: d.entityId,
+      section: d.kind,
+      name: d.name,
+      entityId: d.entityId,
+      sizes: TILE_SIZES,
+      size: { phone: sizeOf(d), wide: sizeOf(d) },
+      render: (size: TileSize) => <SecurityTile d={d} size={size} act={act} />
+    })),
+    { key: 'today', section: 'today', name: 'Today', sizes: ['t', 'l'], size: { phone: 'l', wide: 'l' }, render: (_, full) => (full ? <TodayList home={home} limit={20} /> : <TodayList home={home} limit={100} fill />) }
+  ];
+  const page = <CustomPage id="security" label="Security" sections={sections} cards={cards} />;
 
   return (
     <CameraEntities.Provider value={camerasById}>

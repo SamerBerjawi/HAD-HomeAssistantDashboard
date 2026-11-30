@@ -7,28 +7,36 @@
 import { useMemo } from 'react';
 import { Activity01Icon, Clock01Icon, DashboardSpeed01Icon, Settings02Icon } from '@hugeicons/core-free-icons';
 import type { NetworkHome } from '../../hooks/useNetworkHome';
-import { Section } from '../system/systemKit';
+import { Section, type Part } from '../system/systemKit';
 import type { SpeedView } from '../system/studio/netSamples';
 import { HistoryCharts, OverviewLine } from '../system/studio/SpeedOverviewConcepts';
 import { BloatMix, PlanGauges } from '../system/studio/SpeedLatencyConcepts';
 
-export default function SpeedTestTab({ net }: { net: NetworkHome }) {
-  const s = net.speed!;
-  const v: SpeedView = useMemo(() => ({ s, history: net.speedHistory, loading: net.loadingHistory, act: { run: net.runTest } }), [s, net.speedHistory, net.loadingHistory, net.runTest]);
-  return (
-    <div className="flex flex-col gap-7">
+export function useSpeedTestParts({ net }: { net: NetworkHome }): Part[] {
+  const s = net.speed;
+  // Read only once the guard below has the model.
+  const v = useMemo(() => ({ s, history: net.speedHistory, loading: net.loadingHistory, act: { run: net.runTest } }), [s, net.speedHistory, net.loadingHistory, net.runTest]) as SpeedView;
+  if (!s) return [];
+  return [
+    { id: 'speed-overview', title: 'Speed test', node: (
       <Section id="speed-overview" title="Speed test" summary={s.isp || undefined} icon={DashboardSpeed01Icon}>
         <OverviewLine s={v} />
       </Section>
+    ) },
+    { id: 'speed-history', title: 'History', node: (
       <Section id="speed-history" title="History" summary="Hourly, from the recorder" icon={Clock01Icon}>
         <HistoryCharts s={v} />
       </Section>
+    ) },
+    { id: 'speed-bufferbloat', title: 'Latency under load', node: (
       <Section id="speed-bufferbloat" title="Latency under load" summary="Bufferbloat" icon={Activity01Icon}>
         <BloatMix s={v} />
       </Section>
+    ) },
+    { id: 'speed-plan', title: 'Your plan', node: (
       <Section id="speed-plan" title="Your plan" summary="Measured against the speed you pay for" icon={Settings02Icon}>
         <PlanGauges s={v} />
       </Section>
-    </div>
-  );
+    ) }
+  ];
 }

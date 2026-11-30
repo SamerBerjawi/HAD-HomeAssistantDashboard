@@ -5,21 +5,22 @@
  * readiness), sections in Moment order (C: what needs a look or is running comes first, with why)
  * and on phones a compact header with a bottom dock (C: readiness, lock, remote start, charge).
  * A part a vehicle's kind has but its model reports nothing for draws itself greyed.
+ * Since 2026-11-30 the sections are a `CustomPage` per vehicle: Customize page resizes, moves and hides its tiles.
  */
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Button } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { ArrowDown01Icon, ElectricPlugsIcon, EngineIcon, PauseIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { ChosenTile } from '../../../areas/tiles/chosenTiles';
 import type { TileSize } from '../../../areas/tileTypes';
-import { GRID, SPAN } from '../../../areas/page/RoomGrid';
 import { GuardedLockButton } from '../../../areas/tiles/security/LockTiles';
 import { has, readiness, type MobilityAction, type MobilityHome, type Vehicle } from '../../../lib/mobilityHome';
 import { TONE, VehicleArt } from '../home/parts';
 import { chargingWords, partApplies } from '../tiles/vehicleTileKit';
 import { VEHICLE_TYPES, type VehicleTileType } from '../tiles/studio/vehicleCatalog';
 import { roomStandIns } from '../tiles/studio/roomStandIns';
+import { CustomPage, type PageCard } from '../../layout/CustomPage';
 import { FactRow, momentWhy, ReadyCard, VehicleStage } from './vehiclePageKit';
 
 const chosen = (t: VehicleTileType) => (t.concepts.find((c) => c.id === t.chosen) ?? t.concepts.find((c) => c.id === t.recommended)!).Component;
@@ -31,7 +32,7 @@ interface Section {
   id: string;
   title: string;
   summary: string;
-  body: ReactNode[];
+  body: PageCard[];
 }
 
 export default function VehiclePage({ home, width, act }: { home: MobilityHome; width: number; act: (vehicleId: string, a: MobilityAction) => void }) {
@@ -45,52 +46,30 @@ export default function VehiclePage({ home, width, act }: { home: MobilityHome; 
 
   // Sizes on the Room grid (Small 1×1, Wide 2×1); on the phone's two columns the pairs go wide.
   const SIZE: Record<VehicleTileType['id'], TileSize> = { battery: 'w', charging: phone ? 'w' : 's', limit: phone ? 'w' : 's', climate: 'w', temp: 's', extras: 's', doors: 's', alarm: 's', openings: 'w', location: 'w', today: 's', trip: 's', tyres: 's', health: 's', software: 's', warnings: 's', distance: 'w', efficiency: phone ? 'w' : 's', sessions: phone ? 'w' : 's', allowance: 'w' };
-  const drawn = (list: readonly VehicleTileType[]) =>
-    list.map((t) => {
+  const drawn = (list: readonly VehicleTileType[], section: string) =>
+    list.map((t): PageCard => {
       const C = chosen(t);
-      return (
-        <li key={t.id} className={cn('min-w-0', SPAN[SIZE[t.id]])}>
-          <C v={v} size={SIZE[t.id]} act={actOn} now={home.now} />
-        </li>
-      );
+      return { key: t.id, section, name: t.title, sizes: t.sizes, size: { phone: SIZE[t.id], wide: SIZE[t.id] }, render: (size) => <C v={v} size={size} act={actOn} now={home.now} /> };
     });
-  const odometer = roomStandIns(v).where.map((it) => (
-    <li key={it.key} className={cn('min-w-0', SPAN[it.size])}>
-      <ChosenTile e={it.model} size={it.size} act={() => {}} />
-    </li>
-  ));
+  const odometer = roomStandIns(v).where.map((it): PageCard => ({ key: it.key, section: 'where', name: 'Odometer', sizes: [it.size], size: { phone: it.size, wide: it.size }, render: (size) => <ChosenTile e={it.model} size={size} act={() => {}} /> }));
   const last = v.history?.months.at(-1);
   const sections: Section[] = [
-    { id: 'energy', title: 'Energy', summary: v.charging ? chargingWords(v).word : v.level !== null ? `${v.level}%` : '', body: drawn(parts(v, 1)) },
-    { id: 'cabin', title: v.climate?.remoteStart ? 'Remote start' : 'Cabin', summary: v.climate ? (v.climate.running ? `On, ${v.climate.target}°` : 'Off') : '', body: drawn(parts(v, 2)) },
+    { id: 'energy', title: 'Energy', summary: v.charging ? chargingWords(v).word : v.level !== null ? `${v.level}%` : '', body: drawn(parts(v, 1), 'energy') },
+    { id: 'cabin', title: v.climate?.remoteStart ? 'Remote start' : 'Cabin', summary: v.climate ? (v.climate.running ? `On, ${v.climate.target}°` : 'Off') : '', body: drawn(parts(v, 2), 'cabin') },
     // Doors and alarm first so two Smalls share a row on phone, Openings (Wide) under them.
-    { id: 'security', title: 'Security', summary: v.security.locked === false ? 'Unlocked' : v.security.open.length ? `${v.security.open.length} open` : 'All closed', body: drawn(byIds(v, ['doors', 'alarm', 'openings'])) },
-    { id: 'where', title: 'Where', summary: v.motion?.moving ? 'Driving' : v.place?.zone ?? 'Away', body: [...drawn(parts(v, 4)), ...odometer] },
-    { id: 'condition', title: 'Condition', summary: r.checks.some((c) => c.tone === 'warn' || c.tone === 'bad') ? 'Needs a look' : 'All fine', body: drawn(parts(v, 5)) },
-    { id: 'stats', title: 'Statistics', summary: last ? `${Math.round(last.distance).toLocaleString()} ${v.unit} this month` : '', body: drawn(parts(v, 7)) }
+    { id: 'security', title: 'Security', summary: v.security.locked === false ? 'Unlocked' : v.security.open.length ? `${v.security.open.length} open` : 'All closed', body: drawn(byIds(v, ['doors', 'alarm', 'openings']), 'security') },
+    { id: 'where', title: 'Where', summary: v.motion?.moving ? 'Driving' : v.place?.zone ?? 'Away', body: [...drawn(parts(v, 4), 'where'), ...odometer] },
+    { id: 'condition', title: 'Condition', summary: r.checks.some((c) => c.tone === 'warn' || c.tone === 'bad') ? 'Needs a look' : 'All fine', body: drawn(parts(v, 5), 'condition') },
+    { id: 'stats', title: 'Statistics', summary: last ? `${Math.round(last.distance).toLocaleString()} ${v.unit} this month` : '', body: drawn(parts(v, 7), 'stats') }
   ].filter((s) => s.body.length);
   const why = momentWhy(v);
   const ordered = [...sections].sort((a, b) => (why[a.id] ? 0 : 1) - (why[b.id] ? 0 : 1));
-  const goTo = (sid: string) => document.getElementById(`vehicle-${sid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const goTo = (sid: string) => document.getElementById(`page-section-${sid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
+  // shortcut: the Moment order and its "First: why" badge hold until the user saves their own order; the summaries aren't shown.
   const content = (
-    <div className="@container flex min-w-0 flex-1 flex-col gap-7">
-      {ordered.map((x) => (
-        <section key={x.id} id={`vehicle-${x.id}`} aria-label={x.title} className="flex scroll-mt-32 flex-col gap-3">
-          <h2 className="flex items-baseline gap-2.5 px-1">
-            <span className="text-[19px] font-semibold">{x.title}</span>
-            <span className="truncate text-[15px] opacity-60">{x.summary}</span>
-            {why[x.id] ? (
-              <span className="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: 'color-mix(in srgb, var(--accent) 18%, transparent)', color: 'var(--accent)' }}>
-                First: {why[x.id]}
-              </span>
-            ) : null}
-          </h2>
-          <ul className={GRID} style={{ gridAutoRows: '68px' }}>
-            {x.body}
-          </ul>
-        </section>
-      ))}
+    <div className="@container flex min-w-0 flex-1 flex-col">
+      <CustomPage id={'vehicle:' + v.id} label={v.name} sections={ordered.map((x) => ({ id: x.id, title: why[x.id] ? `${x.title} · First: ${why[x.id]}` : x.title }))} cards={ordered.flatMap((x) => x.body)} />
     </div>
   );
 

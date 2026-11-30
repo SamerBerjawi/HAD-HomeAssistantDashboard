@@ -15,6 +15,13 @@ export const TONE_COLOR: Record<Tone, string> = { success: 'var(--success)', war
 /** Green below `warn`, orange below `bad`, red from there. */
 export const toneOf = (v: number, warn: number, bad: number): Tone => (v < warn ? 'success' : v < bad ? 'warning' : 'danger');
 
+/** One part of a System or Network page: a card the user arranges with Customize page. */
+export interface Part {
+  id: string;
+  title: string;
+  node: ReactNode;
+}
+
 export function Section({ id, title, summary, icon, aside, children }: { id: string; title: string; summary?: string; icon: IconSvgElement; aside?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-label={title} className="flex scroll-mt-32 flex-col gap-3">

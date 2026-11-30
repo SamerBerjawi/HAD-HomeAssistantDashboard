@@ -5,6 +5,7 @@
  * and buttons), All | Now (Sections B: the sections in a fixed order, or only what is running or
  * needs you) and on phones a compact header with a bottom dock (Phone C: Start / Pause, Dock, and
  * Wash or Empty).
+ * Since 2026-11-30 the All view is a `CustomPage` per cleaner: Customize page resizes, moves and hides its tiles.
  */
 import { useState } from 'react';
 import { Button, ToggleButton, ToggleButtonGroup } from '@heroui/react';
@@ -16,6 +17,7 @@ import { GRID, SPAN } from '../../../areas/page/RoomGrid';
 import { statusWords, type Cleaner, type CleanerAction } from '../../../lib/vacuums/cleaner';
 import { RunButtonsElsewhere, toneHue } from '../tiles/cleanerTileKit';
 import { VACUUM_TYPES, type VacuumTileType } from '../studio/vacuumCatalog';
+import { CustomPage, type PageCard } from '../../layout/CustomPage';
 import { CleanerArt, DockButtons, FactRow, nowIds, QuickActions, sectionsOf } from './vacuumPageKit';
 
 type TileId = VacuumTileType['id'];
@@ -60,7 +62,7 @@ export default function VacuumPage({ cleaners, now, width, act }: { cleaners: Cl
   const goTo = (sid: string) => {
     setView('all');
     // After the All view has drawn the section.
-    requestAnimationFrame(() => document.getElementById(`vacuum-${sid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => document.getElementById(`page-section-${sid}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
   const views = (
@@ -94,15 +96,20 @@ export default function VacuumPage({ cleaners, now, width, act }: { cleaners: Cl
           </div>
         </div>
       ) : (
-        sections.map((x) => (
-          <section key={x.id} id={`vacuum-${x.id}`} aria-label={x.title} className="flex scroll-mt-32 flex-col gap-3">
-            <h2 className="flex items-baseline gap-2.5 px-1">
-              <span className="shrink-0 whitespace-nowrap text-[19px] font-semibold">{x.title}</span>
-              <span className="min-w-0 truncate text-[15px] opacity-60">{x.summary}</span>
-            </h2>
-            {grid(x.tiles)}
-          </section>
-        ))
+        <RunButtonsElsewhere.Provider value>
+          <CustomPage
+            id={'vacuum:' + c.id}
+            label={c.name}
+            sections={sections.map((x) => ({ id: x.id, title: x.title }))}
+            cards={sections.flatMap((x) =>
+              x.tiles.map((tid): PageCard => {
+                const C = chosen(tid);
+                const type = VACUUM_TYPES.find((t) => t.id === tid)!;
+                return { key: tid, section: x.id, name: type.title, sizes: type.sizes, size: { phone: SIZE[tid], wide: SIZE[tid] }, render: (size) => <C c={c} size={size} act={actOn} now={now} /> };
+              })
+            )}
+          />
+        </RunButtonsElsewhere.Provider>
       )}
     </div>
   );

@@ -3,18 +3,19 @@
  * the classic tabs (Home Assistant host, UGreen NAS) as a Kokonut SmoothTab, the telemetry window
  * (1 h / 6 h / 24 h) beside it, Refresh in the header ⋮. Loading, not set up and "HA unreachable"
  * page states, as Mobility's and Vacuums'.
+ * Since 2026-11-30 the tabs are sections of cards (each of their parts) the user arranges with Customize page.
  */
-import { useMemo, useRef, useState } from 'react';
-import { CpuIcon, DatabaseIcon, RefreshIcon } from '@hugeicons/core-free-icons';
+import { useMemo, useRef } from 'react';
+import { RefreshIcon } from '@hugeicons/core-free-icons';
 import type { HistoryTimeRange } from '@/hooks/useSystemMetrics';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useProPageHeader } from '../components/pageHeaderContext';
 import { useSystemHost } from '../hooks/useSystemHost';
 import { useNasHome } from '../hooks/useNasHome';
-import { SmoothTab } from '../ui/kokonutui/SmoothTab';
-import HostTab from './system/HostTab';
+import { useHostParts } from './system/HostTab';
+import { CustomPage, wideCard } from './layout/CustomPage';
 import { NotSetUp, PageLoading, Unreachable, WindowToggle } from './system/pageStates';
-import NasTab from './system/NasTab';
+import { useNasParts } from './system/NasTab';
 
 const WINDOWS = [
   { id: '1h', label: '1 h' },
@@ -27,39 +28,28 @@ export default function ProSystem() {
   const nas = useNasHome();
   const haUrl = useAutoLayoutStore((s) => s.serverUrl);
   const isLive = useAutoLayoutStore((s) => s.isLiveMode);
-  const [picked, setPicked] = useState<'host' | 'nas'>('host');
-  const tab = picked === 'nas' && !nas.present ? 'host' : picked;
-
   const refreshRef = useRef(() => {});
-  refreshRef.current = () => (tab === 'nas' ? nas.refresh() : host.refreshHistory());
+  refreshRef.current = () => {
+    host.refreshHistory();
+    if (nas.present) nas.refresh();
+  };
   const menu = useMemo(() => [{ id: 'refresh', label: 'Refresh history', icon: RefreshIcon, onAction: () => refreshRef.current() }], []);
   useProPageHeader({ menu });
 
-  const range = tab === 'nas' ? nas.timeRange : host.timeRange;
   const setRange = (v: HistoryTimeRange) => {
     host.setTimeRange(v);
     nas.setTimeRange(v);
   };
-  const items = [
-    { id: 'host', title: 'Home Assistant host', icon: CpuIcon },
-    ...(nas.present ? [{ id: 'nas', title: nas.model.name || 'NAS', icon: DatabaseIcon }] : [])
-  ];
-  const body =
-    tab === 'nas' ? (
-      <NasTab nas={nas} />
-    ) : (
-      <HostTab m={host.metrics} history={host.historyData} has={host.has} loadingHistory={host.isLoadingHistory} live={isLive} />
-    );
+  const hostParts = useHostParts({ m: host.metrics, history: host.historyData, has: host.has, loadingHistory: host.isLoadingHistory, live: isLive });
+  const { parts: nasParts, dialog } = useNasParts({ nas });
+  // Bare: each part's card already says what it is; the headings show while customizing.
+  const sections = [{ id: 'host', title: 'Home Assistant host', bare: true }, ...(nas.present ? [{ id: 'nas', title: nas.model.name || 'NAS', bare: true }] : [])];
+  const cards = [...(host.notSetUp ? [] : hostParts.map((p) => wideCard(p.id, 'host', p.title, p.node))), ...(nas.present ? nasParts.map((p) => wideCard(p.id, 'nas', p.title, p.node)) : [])];
   const page = (
-    <div className="@container flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        {items.length > 1 ? <SmoothTab items={items} value={tab} onChange={(id) => setPicked(id as 'host' | 'nas')} label="System sections" mobileIconOnlyInactive className="min-w-0" /> : null}
-        <div className="ml-auto">
-          <WindowToggle options={WINDOWS} value={range} onChange={(v) => setRange(v as HistoryTimeRange)} />
-        </div>
-      </div>
-      {body}
-    </div>
+    <>
+      <CustomPage id="system" label="System" sections={sections} cards={cards} header={<WindowToggle options={WINDOWS} value={host.timeRange} onChange={(v) => setRange(v as HistoryTimeRange)} />} />
+      {dialog}
+    </>
   );
 
   const none = host.notSetUp && !nas.present;

@@ -1,16 +1,15 @@
 /**
- * The at-home dashboard's form in HA's dashboard editor (Edit dashboard): which pages, Overview
- * sections and Overview cards show, their order, card sizes, room tiles (look, size, which rooms
- * and their order), and the HA theme colour. HA's own ha-form and its
+ * The at-home dashboard's form in HA's dashboard editor (Edit dashboard): which pages show and
+ * their order, room tiles (look, size, which rooms and their order), and the HA theme colour. The
+ * Overview and every page have their own Customize button since 2026-11-30. HA's own ha-form and its
  * reorderable multi-select, so it looks and works like HA's built-in dashboards; it saves the
  * strategy options `generateDashboard` reads.
  */
-import { CARD_CHOICES, SECTION_CHOICES, SIZE_CHOICES, TILE_SIZES, VIEW_CHOICES, ordered, strings, type Choice, type Options } from './strategy';
+import { TILE_SIZES, VIEW_CHOICES, ordered, strings, type Choice, type Options } from './strategy';
 import { SIZES, roomDefaults, roomLabels } from '../widget-editor';
 
 type Config = Options & { type: string; [key: string]: unknown };
-type Data = { pages: string[]; sections: string[]; cards: string[]; ha_theme: boolean; rooms?: string[]; room_size?: string; [key: string]: unknown };
-const SIZE = 'size:';
+type Data = { pages: string[]; ha_theme: boolean; rooms?: string[]; room_size?: string; [key: string]: unknown };
 const DEFAULT = 'default';
 const record = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -28,11 +27,8 @@ export function toOptions(config: Config, data: Data, rooms: Choice[] = []): Con
     if (picked.join() !== byDefault.join()) next[orderKey] = picked; else delete next[orderKey];
   };
   set('hide_views', 'view_order', VIEW_CHOICES, data.pages ?? []);
-  set('hide_sections', 'section_order', SECTION_CHOICES, data.sections ?? []);
-  set('hide_cards', null, CARD_CHOICES, data.cards ?? []);
   if (rooms.length) set('hide_rooms', 'room_order', rooms, data.rooms ?? []);
   const keep = (key: keyof Options, value: Record<string, unknown>) => { if (Object.keys(value).length) next[key] = value; else delete next[key]; };
-  keep('card_sizes', Object.fromEntries(SIZE_CHOICES.map((c) => [c.value, data[SIZE + c.value]]).filter(([, v]) => typeof v === 'string' && v !== DEFAULT)));
   keep('room_options', Object.fromEntries(Object.keys(roomDefaults).filter((k) => k in data && data[k] !== roomDefaults[k]).map((k) => [k, data[k]])));
   if (data.room_size && data.room_size !== DEFAULT) next.room_size = data.room_size; else delete next.room_size;
   if (data.ha_theme) next.ha_theme = true; else delete next.ha_theme;
@@ -48,9 +44,6 @@ function sizeSelect(card: string) {
 }
 const schema = (rooms: Choice[]) => [
   { name: 'pages', selector: multi(VIEW_CHOICES, true) },
-  { name: 'sections', selector: multi(SECTION_CHOICES, true) },
-  { name: 'cards', selector: multi(CARD_CHOICES, false) },
-  { type: 'expandable', name: '', flatten: true, title: 'Card sizes', schema: SIZE_CHOICES.map((c) => ({ name: SIZE + c.value, selector: sizeSelect(c.value) })) },
   { type: 'expandable', name: '', flatten: true, title: 'Room tiles', schema: [
     ...(rooms.length ? [{ name: 'rooms', selector: multi(rooms, true) }] : []),
     { name: 'room_size', selector: sizeSelect('room') },
@@ -59,11 +52,9 @@ const schema = (rooms: Choice[]) => [
   ] },
   { name: 'ha_theme', selector: { boolean: {} } },
 ];
-const LABELS: Record<string, string> = { ...roomLabels, pages: 'Pages', sections: 'Overview sections', cards: 'Overview cards', rooms: 'Rooms', room_size: 'Room tile size', ha_theme: 'Use my Home Assistant theme colour' };
+const LABELS: Record<string, string> = { ...roomLabels, pages: 'Pages', rooms: 'Rooms', room_size: 'Room tile size', ha_theme: 'Use my Home Assistant theme colour' };
 const HELP: Record<string, string> = {
-  pages: 'Drag to reorder. A page shows only when your home has what it needs. The Overview is always first.',
-  sections: 'Drag to reorder the Overview’s sections.',
-  cards: 'A card shows only when your home has what it needs.',
+  pages: 'Drag to reorder. A page shows only when your home has what it needs. The Overview is always first. To arrange a page’s cards, open it and select Customize.',
   rooms: 'Drag to reorder the Rooms view; remove a room to hide its tile. Its own view stays.',
   room_size: 'Every room tile on the Rooms view.',
   ha_theme: 'Every card takes your HA theme’s primary colour instead of HAD’s page colours.',
@@ -80,7 +71,7 @@ if (!customElements.get(tag)) {
       super();
       this.attachShadow({ mode: 'open' }).append(this.form);
       this.form.schema = schema([]);
-      this.form.computeLabel = (f) => (f.name.startsWith(SIZE) ? SIZE_CHOICES.find((c) => SIZE + c.value === f.name)?.label : LABELS[f.name]) ?? f.name;
+      this.form.computeLabel = (f) => LABELS[f.name] ?? f.name;
       this.form.computeHelper = (f) => HELP[f.name] ?? '';
       this.form.addEventListener('value-changed', (event) => {
         event.stopPropagation();
@@ -98,12 +89,8 @@ if (!customElements.get(tag)) {
     }
     setConfig(config: Config) {
       this.config = config;
-      const sizes = record(config.card_sizes);
       this.form.data = {
         pages: shown(VIEW_CHOICES, config.hide_views, config.view_order),
-        sections: shown(SECTION_CHOICES, config.hide_sections, config.section_order),
-        cards: shown(CARD_CHOICES, config.hide_cards, null),
-        ...Object.fromEntries(SIZE_CHOICES.map((c) => [SIZE + c.value, typeof sizes[c.value] === 'string' ? sizes[c.value] : DEFAULT])),
         rooms: shown(this.rooms, config.hide_rooms, config.room_order),
         room_size: typeof config.room_size === 'string' ? config.room_size : DEFAULT,
         ...roomDefaults, ...record(config.room_options),

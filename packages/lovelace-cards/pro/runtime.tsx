@@ -27,6 +27,8 @@ export const Runtime = createContext<{
   cameraStreams?:Record<string, Record<string, unknown>>; hass:Hass; store:ModelStore; open:(sheet:string,id?:string)=>void;
   config:UserDashboardConfig; updateConfig:(patch:Partial<UserDashboardConfig>|((prev:UserDashboardConfig)=>Partial<UserDashboardConfig>))=>void;
   report:(message:string)=>void;
+  /** On a page card: the sheet a widget asked for, which the page's own sheet host shows. */
+  sheet?:{name?:string;id?:string}; closeSheet?:()=>void;
 } | null>(null);
 export function useRuntime() {
   const value=useContext(Runtime);
@@ -69,6 +71,10 @@ export function useLayoutScope() {
   };
 }
 export function useOpenSheet() {return useRuntime().open;}
+export function useSheetParam() {
+  const {sheet,closeSheet,open}=useRuntime();
+  return {sheet:sheet?.name ?? null,itemId:sheet?.id ?? null,close:closeSheet ?? ignore,open};
+}
 export function useServiceCall() {
   const {hass,report}=useRuntime();
   return {
@@ -85,6 +91,8 @@ export function useHAImage(raw?:string|null) { return {imageUrl:raw || ''}; }
 export function getConfiguredRtspCameras(_:unknown,cameras:ResolvedEntity[]) {return cameras.filter(c=>!c.hidden && !c.disabled_by);}
 export { DEFAULT_USER_CONFIG };
 
+// shortcut: outside hooks (the Overview's pinned rooms) a room opens as the At Home dashboard's room subview; a dashboard without them shows HA's "unknown view".
+export function openArea(id:string) { openTab('room-'+id); }
 export function useOpenArea() { const {open}=useRuntime(); return (id:string)=>open('room',id); }
 
 /** A view of the current dashboard, the way HA's own navigate() does it: push the path and tell the frontend router. */

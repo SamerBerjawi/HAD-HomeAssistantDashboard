@@ -85,14 +85,15 @@ test('Tailwind utilities that need @property work inside the shadow roots', asyn
   })).toBe('0px -50%');
 });
 
-test('the at-home strategy Overview shows the cards the demo can use and opens rooms as subviews', async () => {
+test('the at-home strategy Overview is HAD’s Overview with Customize, and opens rooms as subviews', async () => {
   await page.goto(`/${STRATEGY_DASHBOARD}/home`);
-  await expect(card('lighting')).toBeVisible({ timeout: 30_000 });
-  for (const id of ['areas', 'thermostat', 'locks', 'media', 'energy-now', 'energy-today']) await expect(card(id)).toHaveCount(1);
-  // The setup's grid source: the cards load HA's energy statistics, not the "unavailable" fallback.
-  await expect.poll(() => card('energy-now').evaluate((e) => e.shadowRoot?.textContent ?? '')).toContain('Home now');
+  const el = card('overview-page');
+  await expect(el).toBeVisible({ timeout: 30_000 });
+  await expect(el.getByRole('button', { name: /Customize/ }).first()).toBeVisible({ timeout: 30_000 });
+  // The setup's grid source: the energy widgets load HA's energy statistics, not the "unavailable" fallback.
+  await expect.poll(() => el.evaluate((e) => e.shadowRoot?.textContent ?? ''), { timeout: 30_000 }).toContain('Home now');
   await expect(page.locator('hui-error-card')).toHaveCount(0);
-  await card('areas').getByRole('button', { name: /^Open (?!.* details$)/ }).first().click();
+  await el.getByRole('button', { name: /^Open (?!.* details$)/ }).first().click();
   await expect(page).toHaveURL(new RegExp(`/${STRATEGY_DASHBOARD}/room-[^/]+$`));
   await expect(card('room-page')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);

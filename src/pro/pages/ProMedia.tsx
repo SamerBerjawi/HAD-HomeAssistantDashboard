@@ -9,7 +9,7 @@ import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useMediaHome } from '../hooks/useMediaHome';
 import { useBoxSize } from '../widgets/shared/useBoxSize';
 import { useInDark } from '../widgets/shared/useInDark';
-import MediaPage from './media/home/MediaPage';
+import { MediaCardsPage } from './media/home/MediaPage';
 import { MediaLoading, MediaNotSetUp, MediaUnreachable } from './media/MediaStates';
 
 export default function ProMedia() {
@@ -25,7 +25,7 @@ export default function ProMedia() {
     if (url && token) haWebSocketService.connect(url, token, true);
   };
 
-  const page = <MediaPage home={home} width={width} dark={isDark} act={act} onTarget={onTarget} />;
+  const page = <MediaCardsPage home={home} width={width} dark={isDark} act={act} onTarget={onTarget} />;
   return (
     <div ref={box.ref} className="min-w-0">
       <div ref={darkRef}>

@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 
-export type ProEditingPage = 'overview' | 'rooms' | 'room';
+export type ProEditingPage = 'overview' | 'rooms' | 'room' | 'page';
 
 interface ProEditChromeState {
   editingPage: ProEditingPage | null;

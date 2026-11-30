@@ -21,7 +21,7 @@ export type NetRange = keyof typeof RANGE_HOURS;
 /** The recorder keeps 10 days by default, so who came and went looks back a week at most. */
 const PRESENCE_HOURS = 168;
 
-export function useNetworkHome(tab: NetTab) {
+export function useNetworkHome() {
   const { states, connection, loading, registry, devices, callHAService } = useAutoLayoutStore(
     useShallow((s) => ({ states: s.rawStates, connection: s.connectionStatus, loading: s.isLoading, registry: s.rawEntityRegistry, devices: s.rawDevices, callHAService: s.callHAService }))
   );
@@ -34,7 +34,7 @@ export function useNetworkHome(tab: NetTab) {
   const [speedHistory, setSpeedHistory] = useState<SpeedTestTimeseriesPoint[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
 
-  // Only the open tab's history, and only when what it reads from changes.
+  // Every part's history (they're all on the page), and only when what it reads from changes.
   const routerIds = router ? router.clients.map((c) => c.entityId).join('|') : '';
   const agIds = adguard ? JSON.stringify(adguard.ids) : '';
   const hasSpeed = !!speed;
@@ -43,7 +43,7 @@ export function useNetworkHome(tab: NetTab) {
     const end = Date.now();
     const start = end - RANGE_HOURS[range] * 3600_000;
     try {
-      if (tab === 'router') {
+      await Promise.all([(async () => {
         const from = end - Math.min(RANGE_HOURS[range], PRESENCE_HOURS) * 3600_000;
         const res =
           routerIds && !haWebSocketService.isDemo()
@@ -55,17 +55,18 @@ export function useNetworkHome(tab: NetTab) {
                 })
             : null;
         setPresence(res ? { start: from, end, spans: routerPresence(res, from, end) } : null);
-      } else if (tab === 'adguard' && agIds) {
+      })(), (async () => {
+        if (!agIds) return;
         const pts = await fetchAdGuardStatistics(range as NetworkTimeRange, undefined, JSON.parse(agIds)).catch(() => []);
         // The service answers all zeros when the recorder has nothing.
         setAdguardHistory(pts.some((p) => p.totalQueries || p.blockedQueries) ? pts : []);
-      } else if (tab === 'speed' && hasSpeed) {
-        setSpeedHistory((await fetchSpeedTestStatistics(range as NetworkTimeRange).catch(() => null)) ?? []);
-      }
+      })(), (async () => {
+        if (hasSpeed) setSpeedHistory((await fetchSpeedTestStatistics(range as NetworkTimeRange).catch(() => null)) ?? []);
+      })()]);
     } finally {
       setLoadingHistory(false);
     }
-  }, [tab, range, routerIds, agIds, hasSpeed]);
+  }, [range, routerIds, agIds, hasSpeed]);
   useEffect(() => {
     void refresh();
   }, [refresh]);

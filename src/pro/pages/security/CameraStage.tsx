@@ -110,7 +110,7 @@ export function CamerasStage({ home, width, View = StillView }: CamerasProps) {
   );
 }
 
-function Stage({ home, width, View = StillView }: CamerasProps) {
+export function Stage({ home, width, View = StillView }: CamerasProps) {
   const list = byRecent(home);
   const [id, setId] = useState<string | null>(null);
   const [full, setFull] = useState<number | null>(null);

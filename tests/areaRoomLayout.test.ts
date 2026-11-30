@@ -235,3 +235,21 @@ describe('room summary', () => {
     expect(roomSentenceParts([off])).toEqual(['All quiet.']);
   });
 });
+
+describe('page layouts (full width, own sections)', () => {
+  it('keeps page sections and full-width cards through reconcile and toggleFull', async () => {
+    const { defaultLayout, reconcile, toggleFull } = await import('../src/pro/areas/page/roomLayout');
+    const ids = ['status', 'locks'];
+    const items = [
+      { key: 'status', section: 'status', size: { phone: 'l', wide: 'l' }, full: true },
+      { key: 'lock.front', section: 'locks', size: { phone: 's', wide: 's' } },
+    ] as const;
+    const fresh = defaultLayout([...items], 'wide', ids);
+    expect(fresh.sectionOrder).toEqual(ids);
+    expect(fresh.full).toEqual(['status']);
+    const narrowed = toggleFull(fresh, 'status');
+    expect(narrowed.full).toEqual([]);
+    expect(reconcile(narrowed, [...items], 'wide', ids).full).toEqual([]);
+    expect(toggleFull(narrowed, 'lock.front').full).toEqual(['lock.front']);
+  });
+});

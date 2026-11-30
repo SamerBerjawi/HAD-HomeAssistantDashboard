@@ -1,13 +1,14 @@
 /**
  * Pro Health page (docs/pro-ui/HEALTH.md): the studio's chosen parts on the iPhone's companion-app data, as a Kokonut
  * SmoothTab of Today, Activity, Heart and Body. Loading, not set up and "HA unreachable" page states, as the System page's.
+ * Since 2026-11-30 the tabs are sections of cards the user arranges with Customize page (`CustomPage`).
  */
-import { useState, type ReactNode } from 'react';
-import { BodyWeightIcon, Calendar03Icon, HeartCheckIcon, WalkingIcon } from '@hugeicons/core-free-icons';
+import type { ReactNode } from 'react';
+import { HeartCheckIcon } from '@hugeicons/core-free-icons';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useHealthHome } from '../hooks/useHealthHome';
 import type { HealthToday } from '../lib/health/model';
-import { SmoothTab } from '../ui/kokonutui/SmoothTab';
+import { CustomPage, type PageCard, type PageSection } from './layout/CustomPage';
 import { NotSetUp, PageLoading, Unreachable } from './system/pageStates';
 // shortcut: the page renders the studio's chosen concept components in place; move them out of studio/ if the studio is retired.
 import { CompositionSplit } from './health/studio/CompositionConcepts';
@@ -23,42 +24,29 @@ import { VitalsTiles } from './health/studio/VitalsConcepts';
 import { WeightTrend } from './health/studio/WeightConcepts';
 
 type Tab = 'today' | 'activity' | 'heart' | 'body';
-const TABS: { id: Tab; title: string; icon: typeof HeartCheckIcon }[] = [
-  { id: 'today', title: 'Today', icon: Calendar03Icon },
-  { id: 'activity', title: 'Activity', icon: WalkingIcon },
-  { id: 'heart', title: 'Heart', icon: HeartCheckIcon },
-  { id: 'body', title: 'Body', icon: BodyWeightIcon }
+const SECTIONS: PageSection[] = [
+  { id: 'today', title: 'Today', bare: true },
+  { id: 'activity', title: 'Activity', bare: true },
+  { id: 'heart', title: 'Heart', bare: true },
+  { id: 'body', title: 'Body', bare: true }
 ];
-const PARTS: Record<Tab, ((p: { t: HealthToday }) => ReactNode)[]> = {
-  today: [TodayClock, ScoreContributors, VitalsTiles],
-  activity: [MotionLanes, TrendTrio, EnergyRingCalendar],
-  heart: [HeartDay, HrvBand, FitnessTrends],
-  body: [WeightTrend, CompositionSplit]
+const PARTS: Record<Tab, [string, string, (p: { t: HealthToday }) => ReactNode][]> = {
+  today: [['clock', 'Day clock', TodayClock], ['score', 'Score', ScoreContributors], ['vitals', 'Vitals', VitalsTiles]],
+  activity: [['motion', 'Movement', MotionLanes], ['trends', 'Activity trends', TrendTrio], ['energy', 'Energy rings', EnergyRingCalendar]],
+  heart: [['heart', 'Heart rate', HeartDay], ['hrv', 'Heart rate variability', HrvBand], ['fitness', 'Fitness', FitnessTrends]],
+  body: [['weight', 'Weight', WeightTrend], ['composition', 'Body composition', CompositionSplit]]
 };
-const TAB_KEY = 'had.pro.health.tab';
 
 export default function ProHealth() {
   const haUrl = useAutoLayoutStore((s) => s.serverUrl);
   const h = useHealthHome();
-  const [tab, setTab] = useState<Tab>(() => {
-    const saved = localStorage.getItem(TAB_KEY) as Tab | null;
-    return saved && saved in PARTS ? saved : 'today';
-  });
-  const pick = (id: string) => {
-    setTab(id as Tab);
-    localStorage.setItem(TAB_KEY, id);
-  };
-
-  const page = h.t ? (
-    <div className="@container flex flex-col gap-6">
-      <SmoothTab items={TABS} value={tab} onChange={pick} label="Health sections" mobileIconOnlyInactive className="min-w-0 self-start" />
-      <div className="flex flex-col gap-3">
-        {PARTS[tab].map((Part, i) => (
-          <Part key={`${tab}${i}`} t={h.t as HealthToday} />
-        ))}
-      </div>
-    </div>
-  ) : null;
+  const t = h.t;
+  const cards: PageCard[] = t
+    ? (Object.keys(PARTS) as Tab[]).flatMap((tab) =>
+        PARTS[tab].map(([key, name, Part]): PageCard => ({ key, section: tab, name, sizes: ['w'], size: { phone: 'w', wide: 'w' }, full: true, fit: true, render: () => <Part t={t} /> }))
+      )
+    : [];
+  const page = t ? <CustomPage id="health" label="Health" sections={SECTIONS} cards={cards} /> : null;
 
   return (
     <div className="min-w-0">
