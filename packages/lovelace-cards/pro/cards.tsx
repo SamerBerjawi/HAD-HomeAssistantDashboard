@@ -17,7 +17,7 @@ import {setConnection} from './request';
 import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
 import {dashboardGraph} from './graph';
 import {resolveDesign, type WidgetDefinition} from '../../../src/pro/widgets/types';
-import {widgetEditor,grid,type Size} from '../widget-editor';
+import {widgetEditor,grid,SIZES,type Size} from '../widget-editor';
 import styles from '../cards.css?inline';
 import fontUrl from '@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?inline';
 import mapStyles from 'leaflet/dist/leaflet.css?inline';
@@ -189,6 +189,8 @@ for(const [id,label,domain,definition] of entries){
         this.dispatchEvent(forwarded);
       });
     }
+    // The sizes this card can take, for the At Home dashboard editor's Card sizes.
+    static sizes=allowedSizes ?? SIZES;
     static getConfigElement(){return widgetEditor(label,!definition ? entityDomains(domain) : domain==='person'?['person','device_tracker']:[domain],id,[...definition?.designs??[]],defaultSize,allowedSizes);}
     getGridOptions(){if(page)return {columns:'full' as const};return grid(this.config?.size ?? defaultSize);}
     getCardSize(){if(this.config?.size==='2x0.5')return 2;return (this.config?.size ?? defaultSize).endsWith('2')?7:3;}

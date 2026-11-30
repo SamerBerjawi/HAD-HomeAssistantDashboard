@@ -126,6 +126,37 @@ describe('custom:at-home dashboard strategy', () => {
     expect((next.view_order as string[])[0]).toBe('media');
   });
 
+  it('sizes cards from card_sizes, styles room tiles, and hides and orders rooms', () => {
+    const states = { 'weather.home': { entity_id: 'weather.home', attributes: {} }, 'light.a': { entity_id: 'light.a', attributes: {} } };
+    const views = generateDashboard({ ...hass, states }, {}, {
+      card_sizes: { weather: '2x1', lighting: '3x1', areas: '6x1', thermostat: 'huge' }, room_size: '2x0.5', room_options: { metric: 'humidity' },
+      hide_rooms: ['garden'], room_order: ['living'],
+    }).views as { path: string; sections?: { cards: Record<string, unknown>[] }[] }[];
+    const overview = views[0].sections!.flatMap((s) => s.cards);
+    const card = (type: string) => overview.find((c) => c.type === `custom:at-home-${type}-card`);
+    expect(card('weather')).toMatchObject({ size: '2x1' });
+    expect(card('lighting')).toMatchObject({ grid_options: { columns: 3, rows: 1 } });
+    expect(card('areas')).toMatchObject({ grid_options: { columns: 6, rows: 1 }, areas: ['living', 'bed', 'kitchen'] });
+    const rooms = views[1].sections!;
+    expect(rooms.map((s) => s.cards.slice(1).map((c) => c.area))).toEqual([['living', 'kitchen'], ['bed']]);
+    expect(rooms[0].cards[1]).toMatchObject({ size: '2x0.5', room_options: { metric: 'humidity' } });
+    expect(views.some((v) => v.path === 'room-garden')).toBe(true);
+  });
+
+  it('the dashboard editor saves card sizes, room tiles and rooms only when changed', async () => {
+    const { toOptions } = await import('../../packages/lovelace-cards/pro/strategy-editor');
+    const { VIEW_CHOICES, SECTION_CHOICES, CARD_CHOICES } = await import('../../packages/lovelace-cards/pro/strategy');
+    const { roomDefaults } = await import('../../packages/lovelace-cards/widget-editor');
+    const all = (c: { value: string }[]) => c.map((x) => x.value);
+    const rooms = [{ value: 'bed', label: 'Bedroom' }, { value: 'kitchen', label: 'Kitchen' }];
+    const base = { pages: all(VIEW_CHOICES), sections: all(SECTION_CHOICES), cards: all(CARD_CHOICES), ha_theme: false, rooms: ['bed', 'kitchen'], room_size: 'default', 'size:weather': 'default', ...roomDefaults };
+    expect(toOptions({ type: 'custom:at-home', card_sizes: { weather: '2x1' } }, base, rooms)).toEqual({ type: 'custom:at-home' });
+    expect(toOptions({ type: 'custom:at-home' }, { ...base, rooms: ['kitchen'], room_size: '2x1', 'size:weather': '3x1', metric: 'humidity' }, rooms)).toEqual({
+      type: 'custom:at-home', hide_rooms: ['bed'], card_sizes: { weather: '3x1' }, room_options: { metric: 'humidity' }, room_size: '2x1',
+    });
+    expect(toOptions({ type: 'custom:at-home', hide_rooms: ['x'] }, base)).toEqual({ type: 'custom:at-home', hide_rooms: ['x'] });
+  });
+
   it('leaves Rooms out of the Overview when there are no areas', () => {
     const [overview] = generateDashboard({ states: { 'light.a': { entity_id: 'light.a', attributes: {} } } }).views as { sections: { cards: { heading?: string }[] }[] }[];
     expect(overview.sections.map((s) => s.cards[0].heading)).toEqual(['Lights']);

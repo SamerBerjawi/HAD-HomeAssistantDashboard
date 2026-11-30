@@ -3,13 +3,13 @@ import { DEFAULT_ROOMS_PREFS, ROOMS_TOGGLES } from '../../src/pro/pages/rooms/sh
 
 // Widgets that find their own entities (HA Energy, the car's sensors): nothing to pick.
 const NO_ENTITIES = ['energy', 'car'];
-const roomToggles = ROOMS_TOGGLES.filter(option => option.group !== 'page');
-const roomLabels: Record<string, string> = {
+export const roomToggles = ROOMS_TOGGLES.filter(option => option.group !== 'page');
+export const roomLabels: Record<string, string> = {
   metric: 'Primary reading', room_options: 'Room appearance and controls',
   showStates: 'Show status dot and activity details', showReading: 'Show primary reading or state', showCounts: 'Show lights and device counts',
   ...Object.fromEntries(roomToggles.map(option => [option.key, option.group === 'actions' ? option.label + ' quick action' : option.label])),
 };
-const roomDefaults = {
+export const roomDefaults: Record<string, unknown> = {
   metric: DEFAULT_ROOMS_PREFS.metric, showStates: true, showReading: true, showCounts: true,
   ...Object.fromEntries(roomToggles.map(({key}) => [key, DEFAULT_ROOMS_PREFS[key]])),
 };
@@ -23,6 +23,7 @@ const presets = {
 } as const;
 
 export type Size = keyof typeof presets;
+export const SIZES = Object.keys(presets) as Size[];
 type Hass = { states: Record<string, { attributes: Record<string, unknown> }> };
 const STREAM = 'stream:';
 /** The card's `webrtc` map with each camera's `url` from the form; other WebRTC Camera options a camera has stay. */

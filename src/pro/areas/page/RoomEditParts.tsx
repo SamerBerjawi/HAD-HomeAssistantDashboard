@@ -22,7 +22,7 @@ export function RoomEditBar({ editor, device, compact }: { editor: RoomEditor; d
     return (
       <Button size="sm" variant="tertiary" onPress={editor.begin} isIconOnly={compact} aria-label="Customize this room" className={compact ? 'size-9 min-w-0 rounded-full' : ''}>
         <HugeiconsIcon icon={DashboardSquareEditIcon} size={16} />
-        {compact ? null : 'Customize'}
+        {compact ? null : 'Customize room'}
       </Button>
     );
   }

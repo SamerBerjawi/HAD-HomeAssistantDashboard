@@ -364,6 +364,8 @@ export default function PageRail({
 
   const desktopTopActions = (
     <div className="flex items-center gap-1">
+      {/* Top row, beside All rooms, so it's found (owner, 2026-11-30). */}
+      {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} /> : null}
       <AllRoomsButton onBack={props.onBack} />
       <RoomStepButtons room={room} rooms={props.rooms} onRoom={props.onRoom} />
       {headerEnd}
@@ -379,7 +381,6 @@ export default function PageRail({
           <Facts models={all} className="mt-1.5" />
         </div>
         {picture}
-        {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} /> : null}
         {scenes.length ? <RailGroup title="Scenes" keys={scenes} renderTile={renderTile} /> : null}
         {readings.length ? <RailGroup title="Readings" keys={readings} renderTile={renderTile} /> : null}
         {index ? (
