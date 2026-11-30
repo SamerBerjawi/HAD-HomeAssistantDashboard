@@ -24,6 +24,7 @@ describe('custom:at-home dashboard strategy', () => {
     expect(subviews.map((v) => [v.path, v.subview])).toEqual([['room-bed', true], ['room-garden', true], ['room-kitchen', true], ['room-living', true]]);
     expect(subviews[0].cards).toEqual([{ type: 'custom:at-home-room-page-card', area: 'bed', room_navigation: 'subview' }]);
     expect(customElements.get('ll-strategy-dashboard-at-home')).toBeDefined();
+    expect((window as unknown as { customStrategies: { type: string }[] }).customStrategies.filter((x) => x.type === 'at-home')).toHaveLength(1);
   });
 
   it('titles the only section Rooms when there are no floors', () => {
@@ -103,6 +104,26 @@ describe('custom:at-home dashboard strategy', () => {
     expect((await Strategy.generate({}, { states: light })).views.map((v) => v.path)).toEqual(['home', 'rooms']);
     const cpu = { 'sensor.system_monitor_processor_use': { entity_id: 'sensor.system_monitor_processor_use', state: '12', attributes: {} } };
     expect((await Strategy.generate({}, { states: { ...light, ...cpu } })).views.map((v) => v.path)).toEqual(['home', 'rooms', 'system']);
+  });
+
+  it('orders views by view_order and the Overview by section_order, and leaves out hide_sections and hide_cards', () => {
+    const states = { 'media_player.tv': { entity_id: 'media_player.tv', attributes: {} }, 'light.a': { entity_id: 'light.a', attributes: {} }, 'lock.a': { entity_id: 'lock.a', attributes: {} }, 'binary_sensor.m': { entity_id: 'binary_sensor.m', attributes: { device_class: 'motion' } } };
+    const views = generateDashboard({ ...hass, states }, { energy: true }, { view_order: ['media', 'energy'], section_order: ['security'], hide_sections: ['rooms'], hide_cards: ['motion'] }).views as { path: string; sections?: { cards: { type: string; heading?: string }[] }[] }[];
+    expect(views.slice(0, 5).map((v) => v.path)).toEqual(['home', 'media', 'energy', 'rooms', 'security']);
+    expect(views[0].sections!.map((s) => s.cards.map((c) => c.heading ?? c.type.replace(/^custom:at-home-|-card$/g, '')))).toEqual([
+      ['Security', 'locks'], ['Lights', 'lighting'], ['Energy', 'energy-now', 'energy-today'], ['Media', 'media'],
+    ]);
+  });
+
+  it('the dashboard editor saves only what differs from the default', async () => {
+    const { toOptions } = await import('../../packages/lovelace-cards/pro/strategy-editor');
+    const { VIEW_CHOICES, SECTION_CHOICES, CARD_CHOICES } = await import('../../packages/lovelace-cards/pro/strategy');
+    const all = (c: { value: string }[]) => c.map((x) => x.value);
+    const base = { pages: all(VIEW_CHOICES), sections: all(SECTION_CHOICES), cards: all(CARD_CHOICES), ha_theme: false };
+    expect(toOptions({ type: 'custom:at-home', hide_views: ['media'] }, base)).toEqual({ type: 'custom:at-home' });
+    const next = toOptions({ type: 'custom:at-home' }, { ...base, pages: ['media', ...all(VIEW_CHOICES).filter((p) => p !== 'media' && p !== 'energy')], cards: all(CARD_CHOICES).filter((c) => c !== 'weather'), ha_theme: true });
+    expect(next).toEqual({ type: 'custom:at-home', hide_views: ['energy'], view_order: next.view_order, hide_cards: ['weather'], ha_theme: true });
+    expect((next.view_order as string[])[0]).toBe('media');
   });
 
   it('leaves Rooms out of the Overview when there are no areas', () => {

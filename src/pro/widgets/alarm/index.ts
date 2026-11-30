@@ -18,6 +18,7 @@ export const alarmWidget = defineWidget<ProOverviewAlarmModel>({
   designs: [{ id: 'shield', name: 'Shield', description: 'The card is the alarm state', Body: AlarmCard }],
   Sheet: lazy(() => import('./AlarmSheet')),
   subtitle: (m) => (m.panel ? m.panelName : undefined),
+  value: (m) => (m.panel ? m.stateLabel : 'No alarm'),
   attention: (m) => (m.isTriggered ? { label: 'Alarm triggered', tone: 'danger' } : m.isTransitioning ? { label: `Alarm ${m.stateLabel.toLowerCase()}`, tone: 'warning' } : null),
   fixture: ALARM_FIXTURE
 });

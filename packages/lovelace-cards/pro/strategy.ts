@@ -2,8 +2,9 @@
  * Dashboard strategy `custom:at-home`: an Overview of the cards this house can use, a Rooms view
  * with one section per floor, and a subview per area holding its room page, so opening a room is
  * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health, Vacuums, System and Network get a panel view
- * with their whole page when the house has one. Option `hide_views: [paths]` leaves views out, as HAD's
- * "Pages in the menu" setting did (the Overview always stays); `ha_theme: true` gives every card HA's theme colour.
+ * with their whole page when the house has one. Options, all set from HA's dashboard editor (`strategy-editor.ts`):
+ * `hide_views`/`view_order` (HAD's "Pages in the menu"; the Overview always stays first), `hide_sections`/`section_order`
+ * and `hide_cards` for the Overview, and `ha_theme: true` to give every card HA's theme colour.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
 import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from '../../../src/pro/lib/overviewSections';
@@ -55,9 +56,30 @@ const PAGES: { title: string; path: string; icon: string; uses: (states: State[]
   { title: 'Network', path: 'network', icon: 'mdi:router-wireless', uses: (_, found) => !!found.network },
 ];
 
-function overviewSections(states: State[], areas: Area[], found: Found) {
-  const cards = [...OVERVIEW.filter(([, , uses]) => states.some(uses)), ...(found.car ? CAR : []), ...(found.energy ? ENERGY : [])];
-  return DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => {
+// Names for the dashboard editor's choices.
+const CARD_LABELS: Record<string, string> = {
+  weather: 'Weather', thermostat: 'Thermostat', fans: 'Fans', people: 'People', car: 'Car', lighting: 'Lighting', scenes: 'Scenes',
+  switches: 'Switches', 'energy-now': 'Energy now', 'energy-today': 'Energy today', alarm: 'Alarm', locks: 'Locks', motion: 'Motion',
+  safety: 'Safety', cameras: 'Cameras', openings: 'Doors & windows', media: 'Media', vacuums: 'Vacuums',
+};
+export type Choice = { value: string; label: string };
+/** What the dashboard editor offers, in the default order. A page or card still shows only when the house can use it. */
+export const VIEW_CHOICES: Choice[] = [{ value: 'rooms', label: 'Rooms' }, ...PAGES.map((p) => ({ value: p.path, label: p.title }))];
+export const SECTION_CHOICES: Choice[] = DEFAULT_OVERVIEW_SECTION_ORDER.map((id) => ({ value: id, label: OVERVIEW_SECTION_LABELS[id] }));
+export const CARD_CHOICES: Choice[] = DEFAULT_OVERVIEW_SECTION_ORDER.flatMap((id) => [...OVERVIEW, ...CAR, ...ENERGY].filter(([, section]) => section === id).map(([card]) => ({ value: card, label: CARD_LABELS[card] ?? card })));
+
+export const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** `items` in the user's `order`: the ones it lists first, in its order, then the rest in their default order. */
+export function ordered<T>(items: readonly T[], id: (item: T) => string, order: string[]) {
+  const rank = (item: T) => { const i = order.indexOf(id(item)); return i >= 0 ? i : order.length + items.indexOf(item); };
+  return [...items].sort((a, b) => rank(a) - rank(b));
+}
+
+function overviewSections(states: State[], areas: Area[], found: Found, options: Options) {
+  const hideCards = new Set(strings(options.hide_cards));
+  const hideSections = new Set(strings(options.hide_sections));
+  const cards = [...OVERVIEW.filter(([, , uses]) => states.some(uses)), ...(found.car ? CAR : []), ...(found.energy ? ENERGY : [])].filter(([card]) => !hideCards.has(card));
+  return ordered(DEFAULT_OVERVIEW_SECTION_ORDER, (id) => id, strings(options.section_order)).filter((id) => !hideSections.has(id)).map((id) => {
     const members = id === 'rooms'
       ? (areas.length ? [{ type: 'custom:at-home-areas-card', room_navigation: 'subview' }] : [])
       : cards.filter(([, section]) => section === id).map(([card]) => ({ type: `custom:at-home-${card}-card` }));
@@ -69,10 +91,10 @@ type Card = { type: string; [key: string]: unknown };
 type View = { path: string; cards?: Card[]; sections?: { type: string; cards: Card[] }[]; [key: string]: unknown };
 
 /** The strategy's own options, from the dashboard config (`strategy: {type: custom:at-home, ...}`). */
-export type Options = { hide_views?: unknown; ha_theme?: unknown };
+export type Options = { hide_views?: unknown; view_order?: unknown; hide_sections?: unknown; section_order?: unknown; hide_cards?: unknown; ha_theme?: unknown };
 
 export function generateDashboard(hass: StrategyHass, found: Found = {}, options: Options = {}) {
-  const hidden = new Set(Array.isArray(options.hide_views) ? options.hide_views.filter((v) => v !== 'home') : []);
+  const hidden = new Set(strings(options.hide_views));
   const areas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const floors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
   const room = (area: Area) => ({ type: 'custom:at-home-room-card', area: area.area_id, room_navigation: 'subview' });
@@ -83,9 +105,12 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}, options
   if (loose.length) sections.push(section(floors.length ? 'Other areas' : 'Rooms', loose));
   const states = usable(hass);
   const views: View[] = [
-      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, found) },
-      ...(hidden.has('rooms') ? [] : [{ title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) }]),
-      ...PAGES.filter((p) => !hidden.has(p.path) && p.uses(states, found)).map(({ title, path, icon }) => ({ title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] })),
+      { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'sections', max_columns: 4, sections: overviewSections(states, areas, found, options) },
+      ...ordered([{ title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', uses: () => true }, ...PAGES], (p) => p.path, strings(options.view_order))
+        .filter((p) => !hidden.has(p.path) && p.uses(states, found))
+        .map(({ title, path, icon }) => path === 'rooms'
+          ? { title, path, icon, type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) }
+          : { title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] }),
       ...areas.map((area) => ({
         title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],
@@ -97,8 +122,19 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}, options
 }
 
 const tag = 'll-strategy-dashboard-at-home';
+// HA 2026.5+ lists it under Settings → Dashboards → Add dashboard.
+const listed = window as Window & { customStrategies?: { type: string; strategyType: string; name?: string; description?: string; documentationURL?: string }[] };
+listed.customStrategies ??= [];
+if (!listed.customStrategies.some((s) => s.type === 'at-home' && s.strategyType === 'dashboard')) {
+  listed.customStrategies.push({ type: 'at-home', strategyType: 'dashboard', name: 'At Home', description: 'HAD’s Overview, Rooms and pages, built from your home', documentationURL: 'https://github.com/SamerBerjawi/at-home-cards' });
+}
 if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
+    // HA's dashboard editor (Edit dashboard) shows this form instead of YAML.
+    static async getConfigElement() {
+      await import('./strategy-editor');
+      return document.createElement('at-home-strategy-editor');
+    }
     static async generate(config: Options | undefined, hass: StrategyHass) {
       // The Health and Mobility finders load only here, to keep them out of the cards' startup bundle.
       const states = (hass.states ?? {}) as never;

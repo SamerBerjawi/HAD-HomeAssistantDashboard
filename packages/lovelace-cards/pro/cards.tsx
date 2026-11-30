@@ -5,6 +5,8 @@ import {useCardSettings} from './settings';
 import {EntityCard, entityDomains, type EntityOptions} from './entity';
 import roomStyles from './room.css?inline';
 import {RoomCard} from './room';
+import {tileShape, WidgetTile} from './tile';
+import {useBoxSize} from '../../../src/pro/widgets/shared/useBoxSize';
 import {HostDarkMode} from '../../../src/pro/components/overview/HostDarkMode';
 import {enableShadowDOM} from 'react-stately/private/flags/flags';
 import React,{Suspense,lazy,useState,useMemo,useEffect} from 'react';
@@ -67,7 +69,7 @@ const entries=[
   ['energy-now','Energy now','energy',energyNowWidget],['energy-today','Energy today','energy',energyTodayWidget],['energy-flow','Energy flow','energy',energyFlowWidget],
   ['energy-page','Energy page','energy',energyNowWidget],
 ] as const;
-type Config=EntityOptions & {ha_theme?:boolean;room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
+type Config=EntityOptions & {grid_options?:{rows?:number|string;columns?:number|string};ha_theme?:boolean;room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
@@ -94,8 +96,12 @@ function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;pag
   const Sheet=widget.Sheet;
   const requestedSize = sizes[config.size as keyof typeof sizes];
   const widgetSize = requestedSize && widget.sizes.includes(requestedSize) ? requestedSize : widget.defaultSize;
-  return <>{widget.section==='energy' && !page && <EnergyData/>}{config.title && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
-    <div className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : Body && <Suspense fallback={null}><Body model={model} size={widgetSize} onOpenDetails={open}/></Suspense>}</div>
+  // HA's Layout tab can shrink a card to 3 columns × 1 row: measure the box, and below the widget's own sizes draw a tile.
+  const rows = config.grid_options?.rows;
+  const box = useBoxSize<HTMLDivElement>({width:999,height:typeof rows==='number' ? rows*64-8 : 999});
+  const tile = !page && !room && tileShape(box.width,box.height);
+  return <>{widget.section==='energy' && !page && <EnergyData/>}{config.title && !tile && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
+    <div ref={box.ref} className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : tile ? <WidgetTile widget={widget} model={model} width={box.width} height={box.height} onOpen={open}/> : Body && <Suspense fallback={null}><Body model={model} size={widgetSize} onOpenDetails={open}/></Suspense>}</div>
     {show && Sheet && <Suspense fallback={null}><Sheet model={model} key={item} itemId={item} onClose={close}/></Suspense>}</>;
 }
 function useForecast(hass:Hass,domain:string,selection?:string[]){
@@ -184,7 +190,7 @@ for(const [id,label,domain,definition] of entries){
       });
     }
     static getConfigElement(){return widgetEditor(label,!definition ? entityDomains(domain) : domain==='person'?['person','device_tracker']:[domain],id,[...definition?.designs??[]],defaultSize,allowedSizes);}
-    getGridOptions(){if(page)return {columns:'full' as const};return grid(this.config?.size ?? defaultSize,id==='room' || !definition);}
+    getGridOptions(){if(page)return {columns:'full' as const};return grid(this.config?.size ?? defaultSize);}
     getCardSize(){if(this.config?.size==='2x0.5')return 2;return (this.config?.size ?? defaultSize).endsWith('2')?7:3;}
     setConfig(config:Config){
       if(id==='room-page' && typeof config.area!=='string')throw Error('Select a room');

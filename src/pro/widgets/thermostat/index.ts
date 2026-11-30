@@ -28,5 +28,6 @@ export const thermostatWidget = defineWidget<ProThermostatModel>({
   designs: [{ id: 'climate', name: 'Climate', description: 'The card is warm while heating, icy while cooling', Body: ThermostatCard }],
   count: (m) => m.activeCount,
   subtitle: (m) => (m.totalCount === 0 ? 'No thermostats' : m.activeCount === 0 ? 'Idle' : `${m.activeCount} of ${m.totalCount} active`),
+  value: (m) => (m.primary?.current == null ? undefined : `${m.primary.current}°${m.primary.target == null ? '' : ` → ${m.primary.target}°`}`),
   fixture: THERMOSTAT_STATES[0].model
 });

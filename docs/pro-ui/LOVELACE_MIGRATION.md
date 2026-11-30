@@ -97,11 +97,13 @@ Port in this order, cheapest and most used first:
 - Connection and Auth: removed (handled by HA).
 - Layouts: handled by the dashboard and the strategy options.
 - Per-card appearance: the card editors.
-- Cameras: per-card `webrtc` options (already done).
+- Cameras: per-card `webrtc` options (already done). The camera card editors show a stream field per camera when the WebRTC Camera card is installed (30 Nov 2026); other WebRTC Camera options stay YAML.
+- Rooms: "Open rooms" (pop-up or the room's own view, `room_navigation`) in the Areas, Room and Room page editors (30 Nov 2026). After "Take control" of the at-home dashboard every card opens in its UI editor.
 - General · Appearance (light, dark, system): handled by HA. The cards follow the user's HA theme mode.
-- General · Pages in the menu: **done (30 Nov 2026)**, as the strategy option `hide_views`, a list of view paths (`rooms`, `energy`, `security`, `media`, `mobility`, `health`, `vacuums`, `system`, `network`). The Overview always stays, and room subviews stay too, because the Overview's Rooms card opens them. Set it in the dashboard's raw configuration: `strategy: {type: custom:at-home, hide_views: [network]}`.
+- General · Pages in the menu: **done (30 Nov 2026)**, as the strategy option `hide_views`, a list of view paths (`rooms`, `energy`, `security`, `media`, `mobility`, `health`, `vacuums`, `system`, `network`). The Overview always stays, and room subviews stay too, because the Overview's Rooms card opens them. Set it in HA's dashboard editor (Edit dashboard), which shows a form instead of YAML: pages, Overview sections and Overview cards as HA's reorderable chips (stored as `hide_views`/`view_order`, `hide_sections`/`section_order`, `hide_cards`), plus the theme colour switch.
 - Backups: HA's own backups include dashboards and the per-user card settings (`frontend/set_user_data`).
 - Theme colours: **done (30 Nov 2026), opt-in** (owner's choice). HAD's page accents stay the default. A card with `ha_theme: true` ("Use my Home Assistant theme colour" in every card editor) takes the HA theme's `--primary-color` and `--text-primary-color` as its accent, in the card and its sheets. The strategy option `ha_theme: true` sets it on every card it makes. Colours that carry meaning (a light's colour, a room tile's hue) stay as they are.
+- Card sizes: **done (30 Nov 2026)**. Every card can shrink to 3 columns × 1 row in HA's Layout tab. Below a widget's own design (3 rows, ~4 columns) it draws a tile like HA's: icon, title and headline in one row, stacked at 2 rows or 3 columns, the icon alone at 3 × 1; a tap opens its sheet. Entity cards and the room tile use HAD's own `xs` tile.
 - Settings that apply to the whole household rather than one user: config at the strategy level. If HA can't store a setting, it waits for Phase 3.
 
 ## Phase 3: Optional `at_home` integration (Python, HACS)
@@ -135,5 +137,5 @@ Phase 0 is done (29 Nov 2026).
 The release pipeline ran (`cards-v0.3.0`), and the Rooms pilot is done. We ran the Rooms pilot before Phase 1 on purpose: it proves the strategy and subview model on cards that already exist, so the Security cards can be built for that model from the start.
 
 1. Install `cards-v0.3.0` (or the next tag) through HACS on a test HA. A chunked HACS install has not been checked yet.
-2. Release the Phase 2 cards (a new `cards-v` tag) and try them on a real home: dark mode, phone width, a real car, router and NAS.
-3. Add the Energy, Health, Mobility, Car, System and Network cards to the at-home-cards README (that repo has the card docs).
+2. Release the Phase 2 cards (a new `cards-v` tag) and try them on a real home: a real car, router and NAS. Dark mode and phone width (390 px) were checked in the test HA on 30 Nov 2026: no view scrolls sideways.
+3. Push the rewritten at-home-cards README (drafted 30 Nov 2026: the At Home dashboard and its editor, every card, small sizes, rooms and camera streams). The At Home dashboard now also registers in `window.customStrategies`, so HA lists it under Add dashboard.

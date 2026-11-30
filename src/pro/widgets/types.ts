@@ -53,6 +53,8 @@ export interface WidgetDefinition<Model> extends Omit<LayoutWidgetInfo, 'designI
   Sheet?: LazyExoticComponent<ComponentType<WidgetSheetProps<Model>>>;
   /** Header subtitle, e.g. "3 of 10 on". */
   subtitle?: (model: Model) => string | undefined;
+  /** The headline of a one-row tile (At Home cards shrunk in HA), when `subtitle` isn't it, e.g. "22° Sunny". */
+  value?: (model: Model) => string | undefined;
   /**
    * The number on the section's tab ("Lights 8"): lights on, people home, doors open… The page
    * adds up the widgets in a section (Phase 4). Omitted or 0 = no number.

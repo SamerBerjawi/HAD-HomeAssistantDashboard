@@ -23,6 +23,19 @@ const presets = {
 } as const;
 
 export type Size = keyof typeof presets;
+type Hass = { states: Record<string, { attributes: Record<string, unknown> }> };
+const STREAM = 'stream:';
+/** The card's `webrtc` map with each camera's `url` from the form; other WebRTC Camera options a camera has stay. */
+export function streams(current: unknown, cameras: string[], value: Record<string, unknown>) {
+  const next = { ...(current as Record<string, Record<string, unknown>> | undefined) };
+  for (const e of cameras) {
+    const url = typeof value[STREAM + e] === 'string' ? (value[STREAM + e] as string).trim() : '';
+    const { url: _old, ...rest } = next[e] ?? {};
+    next[e] = url ? { ...rest, url } : rest;
+    if (!Object.keys(next[e]).length) delete next[e];
+  }
+  return Object.keys(next).length ? next : undefined;
+}
 type EditorConfig = { size?: Size; grid_options?: Record<string, unknown>; [key: string]: unknown };
 
 export function applySize(card: HTMLElement, size?: string) {
@@ -36,8 +49,9 @@ export function applySize(card: HTMLElement, size?: string) {
   }
 }
 
-export function grid(size?: string, room = false) {
-  return { ...presets[(size ?? '1x1') as Size], min_columns: 6, min_rows: room ? 2 : 3 };
+// Every card can shrink to 3 columns by 1 row in HA's Layout tab.
+export function grid(size?: string) {
+  return { ...presets[(size ?? '1x1') as Size], min_columns: 3, min_rows: 1 };
 }
 
 export function widgetEditor(label: string, domains: string[], id = label.toLowerCase(), designs: { id: string; name: string }[] = [], defaultSize: Size = '1x1', allowedSizes?: readonly Size[]) {
@@ -47,8 +61,10 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
     customElements.define(tag, class extends HTMLElement {
       private config: EditorConfig = {};
       private readonly form = document.createElement('ha-form') as HTMLElement & {
-        hass?: unknown; data?: EditorConfig; schema?: unknown[]; computeLabel?: (field: {name: string}) => string;
+        hass?: Hass; data?: EditorConfig; schema?: unknown[]; computeLabel?: (field: {name: string}) => string; computeHelper?: (field: {name: string}) => string;
       };
+      private base: unknown[] = [];
+      private cameras: string[] = [];
       private readonly buttons = new Map<Size, HTMLButtonElement>();
 
       constructor() {
@@ -56,22 +72,25 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
         const root = this.attachShadow({ mode: 'open' });
         const style = document.createElement('style');
         style.textContent = 'fieldset{border:0;margin:16px 0;padding:0;display:flex;gap:8px;flex-wrap:wrap}legend{margin-bottom:8px}button{background:transparent;color:inherit;border:1px solid var(--divider-color,#888);border-radius:8px;padding:9px 12px;cursor:pointer}button[aria-pressed=true]{color:var(--primary-color);border-color:currentColor}';
-        this.form.schema = [
+        this.base = [
           { name: 'title', selector: { text: {} } },
           ...(singleEntity && ['light-entity','fan-entity','switch-entity','scene-entity','cover-entity'].includes(id) ? [{name:'confirm_action',selector:{boolean:{}}}] : []),
           ...(id === 'switch-entity' ? [{name:'display_role',selector:{select:{options:['auto','switch','plug','helper','light']}}}] : []),
           ...(designs.length > 1 ? [{name:'design', selector:{select:{options:designs.map(d=>({value:d.id,label:d.name}))}}}] : []),
           ...((id.endsWith('-page') && id !== 'room-page') || NO_ENTITIES.includes(domains[0]) ? [] : [singleEntity ? {name:'entity', selector:{entity:{filter:[{domain:domains, ...(id === 'opening-entity' ? {device_class:[...OPENING_CLASSES]} : {})}]}}} : id === 'room' || id === 'room-page' ? {name:'area', selector:{area:{}}} : domains[0] === 'area' ? { name: 'areas', selector: { area: { multiple: true } } } : { name: 'entities', selector: { entity: { filter: [{ domain: domains }], multiple: true } } }]),
+          ...(id === 'areas' || id === 'room' || id === 'room-page' ? [{name:'room_navigation', selector:{select:{mode:'dropdown', options:[{value:'dialog',label:'In a pop-up'},{value:'subview',label:'On the room’s own view'}]}}}] : []),
           {name:'ha_theme', selector:{boolean:{}}},
           ...(id === 'room' ? [
               {name:'metric', selector:{select:{options:[{value:'temperature',label:'Temperature'},{value:'humidity',label:'Humidity'}]}}},
               ...['showReading', 'showStates', 'showCounts', ...roomToggles.map(option => option.key)].map(name => ({name, selector:{boolean:{}}})),
           ] : []),
         ];
-        this.form.computeLabel = field => roomLabels[field.name] ?? (field.name === 'ha_theme' ? 'Use my Home Assistant theme colour' : field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title');
+        this.form.computeHelper = field => field.name === 'room_navigation' ? 'The room’s own view is the subview the At Home dashboard makes for every room (path room-<area id>).' : field.name.startsWith(STREAM) ? 'A go2rtc stream name or camera URL for the WebRTC Camera card. Empty: the camera’s own stream.' : '';
+        this.form.computeLabel = field => field.name.startsWith(STREAM) ? String(this.form.hass?.states[field.name.slice(STREAM.length)]?.attributes.friendly_name ?? field.name.slice(STREAM.length)) : field.name === 'room_navigation' ? 'Open rooms' : roomLabels[field.name] ?? (field.name === 'ha_theme' ? 'Use my Home Assistant theme colour' : field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title');
         this.form.addEventListener('value-changed', event => {
-          const { title, entity, confirm_action, display_role, entities, area, areas, design, ha_theme } = (event as CustomEvent).detail.value;
-          this.save({ ...this.config, title, ha_theme: ha_theme || undefined, ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
+          const value = (event as CustomEvent).detail.value;
+          const { title, entity, confirm_action, display_role, entities, area, areas, design, ha_theme, room_navigation } = value;
+          this.save({ ...this.config, title, ha_theme: ha_theme || undefined, ...(this.cameras.length ? {webrtc: streams(this.config.webrtc, this.cameras, value)} : {}), ...(this.base.some(f => (f as {name?: string}).name === 'room_navigation') ? {room_navigation: room_navigation === 'subview' ? 'subview' : undefined} : {}), ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
         });
         const sizes = document.createElement('fieldset');
         const legend = document.createElement('legend');
@@ -97,10 +116,22 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
         }
         root.append(style, this.form, ...(this.buttons.size ? [sizes] : []));
       }
-      set hass(hass: unknown) { this.form.hass = hass; }
+      set hass(hass: Hass) { this.form.hass = hass; this.refresh(); }
+      // The stream fields depend on the cameras: the card's own, else every camera in HA.
+      private refresh() {
+        const states = this.form.hass?.states ?? {};
+        const picked = singleEntity ? [this.config.entity] : (this.config.entities as string[] | undefined)?.length ? this.config.entities as string[] : Object.keys(states).filter(e => e.startsWith('camera.'));
+        const cameras = domains[0] === 'camera' && customElements.get('webrtc-camera') ? picked.filter((e): e is string => typeof e === 'string' && e.startsWith('camera.')) : [];
+        if (this.form.schema && cameras.join() === this.cameras.join()) return;
+        this.cameras = cameras;
+        this.form.schema = [...this.base, ...(cameras.length ? [{type:'expandable', name:'', flatten:true, title:'Camera streams (WebRTC Camera)', schema: cameras.map(e => ({name: STREAM + e, selector:{text:{}}}))}] : [])];
+      }
       setConfig(config: EditorConfig) {
         this.config = config;
-        this.form.data = id === 'room' ? {...roomDefaults, ...config, ...(config.room_options as object)} : config;
+        this.refresh();
+        const webrtc = (config.webrtc ?? {}) as Record<string, {url?: unknown}>;
+        const urls = Object.fromEntries(this.cameras.map(e => [STREAM + e, typeof webrtc[e]?.url === 'string' ? webrtc[e].url : '']));
+        this.form.data = {...(id === 'room' ? {...roomDefaults, ...config, ...(config.room_options as object)} : config), room_navigation: config.room_navigation ?? 'dialog', ...urls};
         const selectedSize = config.size && this.buttons.has(config.size) ? config.size : defaultSize;
         for (const [size, button] of this.buttons) button.setAttribute('aria-pressed', String(selectedSize === size));
       }

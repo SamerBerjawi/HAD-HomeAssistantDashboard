@@ -28,5 +28,6 @@ export const weatherWidget = defineWidget<ProOverviewWeatherModel>({
   defaultDesign: 'sky',
   Sheet: lazy(() => import('./WeatherSheet')),
   subtitle: (m) => (m.hasEntity ? m.stationName : undefined),
+  value: (m) => (m.hasEntity ? `${Math.round(m.currentTemp)}° ${m.conditionLabel}` : 'No weather'),
   fixture: WEATHER_FIXTURE
 });

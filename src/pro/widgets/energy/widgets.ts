@@ -25,6 +25,7 @@ export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
     designs: [{ id: 'glow', name: 'Glow', description: 'Home draw and sources on the colour of what powers the home', Body: bodies.now }],
     Sheet: lazy(() => import('./EnergySheet').then((m) => ({ default: m.EnergyNowSheet }))),
     subtitle: (m) => (m.hasSolar && m.solarKW > 0.04 ? `Solar ${m.solarKWText}` : m.gridNetText),
+    value: (m) => m.homeKWText,
     fixture: ENERGY_FIXTURE
   });
 
@@ -40,6 +41,7 @@ export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
     designs: [{ id: 'balance', name: 'Balance', description: 'Used today, how self-powered, where energy came from and went', Body: bodies.today }],
     Sheet: lazy(() => import('./EnergySheet').then((m) => ({ default: m.EnergyTodaySheet }))),
     subtitle: (m) => m.periodLabel,
+    value: (m) => m.homeKwhText,
     fixture: ENERGY_FIXTURE
   });
 
@@ -55,6 +57,7 @@ export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
     designs: [{ id: 'sankey', name: 'Sankey', description: 'Sources to home to areas to devices', Body: bodies.flow }],
     Sheet: lazy(() => import('./EnergySheet').then((m) => ({ default: m.EnergyFlowSheet }))),
     subtitle: (m) => m.periodLabel,
+    value: (m) => m.homeKwhText,
     fixture: ENERGY_FIXTURE
   });
   return { energyNowWidget, energyTodayWidget, energyFlowWidget };
