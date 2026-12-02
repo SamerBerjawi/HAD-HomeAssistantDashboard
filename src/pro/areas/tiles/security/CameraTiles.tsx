@@ -13,6 +13,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import { EyeIcon, VideoOffIcon, ViewOffSlashIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { TileFrame, TileName, TileState } from '../../tileKit';
+import { COVER, FullscreenButton, useCameraFullscreen } from '../../../widgets/cameras/useFullscreen';
 import { agoText, type CameraTileModel, type TileProps } from '../../tileTypes';
 import { ALARM, EventStrip, SEEN } from './securityParts';
 
@@ -52,36 +53,56 @@ function SwitchView({ e, act }: { e: CameraTileModel; act: TileProps<CameraTileM
   );
 }
 
-export function CameraWindow({ e, size, act, liveView }: TileProps<CameraTileModel> & {liveView?: ReactNode}) {
+export function CameraWindow({ e, size, act, liveView, canFullscreen }: TileProps<CameraTileModel> & { liveView?: ReactNode; canFullscreen?: boolean }) {
   const scrim = 'pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.35),transparent_35%,transparent_55%,rgba(0,0,0,0.7))]';
   const big = size === 'l' || size === 't';
+  // Full screen starts the stream when it is a snapshot, and puts it back when full screen ends.
+  const started = useRef(false);
+  const fullscreen = useCameraFullscreen<HTMLDivElement>((active) => {
+    if (!active && started.current) {
+      started.current = false;
+      act({ type: 'toggle' });
+    }
+  });
+  const enter = () => {
+    if (!e.live) {
+      started.current = true;
+      act({ type: 'toggle' });
+    }
+    fullscreen.enter();
+  };
   return (
     <TileFrame label={e.name} className={cn('bg-black text-white', !e.available && 'pro-surface bg-transparent text-current')}>
-      {e.available ? <div aria-hidden className="absolute inset-0" style={{ background: e.picture ?? undefined }} /> : <Offline compact={size === 'xs'} />}
-      {e.available && e.live ? liveView : null}
-      {e.available ? <div className={scrim} /> : null}
-      {e.available ? <SwitchView e={e} act={act} /> : null}
-      <div className={cn('pointer-events-none absolute inset-0 flex flex-col', size === 'xs' ? 'justify-center px-3' : big ? 'p-4' : 'p-3')}>
-        {size === 'xs' ? (
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px] font-semibold leading-tight">{e.name}</p>
-              <p className="truncate text-[12px] opacity-80">{motionText(e)}</p>
+      <div ref={fullscreen.ref} className={cn('absolute inset-0 overflow-hidden', fullscreen.active && COVER)}>
+        {e.available ? <div aria-hidden className="absolute inset-0" style={{ background: e.picture ?? undefined }} /> : <Offline compact={size === 'xs'} />}
+        {e.available && e.live ? liveView : null}
+        {e.available ? <div className={scrim} /> : null}
+        {e.available && !fullscreen.active ? <SwitchView e={e} act={act} /> : null}
+        <div className={cn('pointer-events-none absolute inset-0 flex flex-col', size === 'xs' ? cn('justify-center pl-3', canFullscreen && e.available ? 'pr-11' : 'pr-3') : big ? 'p-4' : 'p-3')}>
+          {size === 'xs' ? (
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold leading-tight">{e.name}</p>
+                <p className="truncate text-[12px] opacity-80">{motionText(e)}</p>
+              </div>
+              {e.available ? <Pill e={e} /> : null}
             </div>
-            {e.available ? <Pill e={e} /> : null}
-          </div>
-        ) : (
-          <>
-            <div className="flex items-start justify-between gap-2">{e.available ? <Pill e={e} /> : <span />}</div>
-            <div className="mt-auto min-w-0">
-              <p className={cn('font-semibold leading-tight', big ? 'line-clamp-2 text-[17px]' : 'truncate text-[14px]')}>{e.name}</p>
-              <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] opacity-85">
-                {recent(e) ? <span className="size-1.5 shrink-0 rounded-full" style={{ background: SEEN }} /> : null}
-                {motionText(e)}
-              </p>
-            </div>
-          </>
-        )}
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-2">{e.available ? <Pill e={e} /> : <span />}</div>
+              <div className="mt-auto min-w-0">
+                <p className={cn('font-semibold leading-tight', big ? 'line-clamp-2 text-[17px]' : 'truncate text-[14px]')}>{e.name}</p>
+                <p className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] opacity-85">
+                  {recent(e) ? <span className="size-1.5 shrink-0 rounded-full" style={{ background: SEEN }} /> : null}
+                  {motionText(e)}
+                </p>
+              </div>
+            </>
+          )}
+        </div>
+        {canFullscreen && e.available ? (
+          <FullscreenButton name={e.name} fullscreen={{ ...fullscreen, enter }} className={fullscreen.active ? 'right-3 top-3' : size === 'xs' ? 'right-1.5 top-1/2 -translate-y-1/2' : 'right-2 top-2'} />
+        ) : null}
       </div>
     </TileFrame>
   );

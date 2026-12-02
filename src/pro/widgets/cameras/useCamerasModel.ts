@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useUserConfig } from '@/contexts/ConfigContext';
-import { getConfiguredRtspCameras } from '@/lib/cameraSources';
+import { resolveSelectedCameras } from '../../lib/cameraSelection';
 import { buildOverviewCamerasModel, type ProOverviewCamerasModel } from '../../lib/overviewSecurity';
 import { useAllDomainEntities, useDomainEntities } from '../shared/entities';
 
@@ -8,9 +8,10 @@ import { useAllDomainEntities, useDomainEntities } from '../shared/entities';
 export function useCamerasModel(): ProOverviewCamerasModel {
   const { config } = useUserConfig();
   const sources = config.cameras?.sources;
+  const selected = config.preferences?.selectedCameras;
   const haCameras = useAllDomainEntities('camera');
   const sensors = useDomainEntities('binary_sensor');
-  return useMemo(() => buildOverviewCamerasModel({ cameras: getConfiguredRtspCameras(sources, haCameras), binarySensors: sensors }), [sources, haCameras, sensors]);
+  return useMemo(() => buildOverviewCamerasModel({ cameras: resolveSelectedCameras(sources, haCameras, selected).visible, binarySensors: sensors }), [sources, haCameras, selected, sensors]);
 }
 
 /** The model with another featured camera (the body and sheet pick one locally). */

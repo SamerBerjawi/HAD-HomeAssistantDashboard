@@ -1,6 +1,7 @@
 import { applyPrediction, pendingRollback } from './optimistic';
 import { createContext, useCallback, useContext } from 'react';
 import { DEFAULT_USER_CONFIG, type UserDashboardConfig } from '@/types/userConfig';
+import { isSurveillanceCamera } from '@/lib/entityClassifiers';
 import type { resolveHAGraph } from '@/services/graphResolution';
 import type { HAArea, HADevice, HAEntityRegistryEntry, HAFloor, HAState, ResolvedEntity } from '@/types';
 
@@ -88,7 +89,8 @@ export function useServiceCall() {
 }
 export function useHaPicture(raw?:string|null) { return raw || ''; }
 export function useHAImage(raw?:string|null) { return {imageUrl:raw || ''}; }
-export function getConfiguredRtspCameras(_:unknown,cameras:ResolvedEntity[]) {return cameras.filter(c=>!c.hidden && !c.disabled_by);}
+export function getConfiguredRtspCameras(_:unknown,cameras:ResolvedEntity[]) {return cameras.filter(c=>!c.hidden && !c.disabled_by && isSurveillanceCamera(c));}
+export function getSelectableCameras(_:unknown,cameras:ResolvedEntity[]) {return cameras.filter(c=>!c.hidden && !c.disabled_by);}
 export { DEFAULT_USER_CONFIG };
 
 // shortcut: outside hooks (the Overview's pinned rooms) a room opens as the At Home dashboard's room subview; a dashboard without them shows HA's "unknown view".

@@ -8,7 +8,7 @@
 import { useState, type ComponentType } from 'react';
 import { Button, Modal } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowLeft01Icon, ArrowRight01Icon, FullScreenIcon, VideoOffIcon } from '@hugeicons/core-free-icons';
+import { ArrowLeft01Icon, ArrowRight01Icon, FilterIcon, FullScreenIcon, VideoOffIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { SEEN } from '../../areas/tiles/security/securityParts';
 import type { SecurityCamera, SecurityHome } from '../../lib/securityPage';
@@ -28,7 +28,7 @@ export function StillView({ c, radius, className }: CameraViewProps) {
   return <CameraView c={c} radius={radius} className={className} />;
 }
 
-export type CamerasProps = Pick<DesignProps, 'home' | 'width'> & { View?: ComponentType<CameraViewProps> };
+export type CamerasProps = Pick<DesignProps, 'home' | 'width'> & { View?: ComponentType<CameraViewProps>; onChooseCameras?: () => void };
 
 /** Online cameras, the one with the freshest event first. */
 export function byRecent(home: SecurityHome): SecurityCamera[] {
@@ -110,10 +110,26 @@ export function CamerasStage({ home, width, View = StillView }: CamerasProps) {
   );
 }
 
-export function Stage({ home, width, View = StillView }: CamerasProps) {
+export function Stage({ home, width, View = StillView, onChooseCameras }: CamerasProps) {
   const list = byRecent(home);
   const [id, setId] = useState<string | null>(null);
   const [full, setFull] = useState<number | null>(null);
+  if (list.length === 0) {
+    return (
+      <section aria-label="Cameras" className="pro-surface flex min-w-0 items-center justify-between gap-3 rounded-[26px] p-5">
+        <div className="min-w-0">
+          <p className="text-base font-semibold">No cameras selected</p>
+          <p className="text-xs text-muted">Choose which camera streams appear on Overview and Security.</p>
+        </div>
+        {onChooseCameras ? (
+          <Button size="sm" variant="tertiary" onPress={onChooseCameras} className="shrink-0 gap-1.5 rounded-full px-3 text-xs">
+            <HugeiconsIcon icon={FilterIcon} size={14} />
+            Choose cameras
+          </Button>
+        ) : null}
+      </section>
+    );
+  }
   const cur = list.find((c) => c.entityId === id) ?? list[0];
   const thumb = width >= 600 ? 140 : 112;
   return (
@@ -124,6 +140,11 @@ export function Stage({ home, width, View = StillView }: CamerasProps) {
           <p className="truncate text-base font-semibold">{cur.name}</p>
           <Detection c={cur} />
         </div>
+        {onChooseCameras ? (
+          <Button isIconOnly size="sm" variant="ghost" aria-label="Choose cameras" onPress={onChooseCameras} className="shrink-0">
+            <HugeiconsIcon icon={FilterIcon} size={18} />
+          </Button>
+        ) : null}
         <FullscreenButton name={cur.name} onPress={() => setFull(list.indexOf(cur))} />
       </div>
       <div role="list" aria-label="Choose a camera" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">

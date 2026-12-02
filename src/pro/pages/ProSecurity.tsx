@@ -7,12 +7,13 @@
  * Since 2026-11-30 every part is a card the user arranges with Customize page (`CustomPage`): Status,
  * Cameras, Today, and each device in its kind's section; "Needs a look" is left to the Status card.
  */
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import type { ResolvedEntity } from '@/types';
 import { ProCameraPlayer } from '../components/security/ProCameraPlayer';
 import { useSecurityHome } from '../hooks/useSecurityHome';
+import { CameraPickerModal } from '../widgets/cameras/CameraPickerModal';
 import { useBoxSize } from '../widgets/shared/useBoxSize';
 import { cn } from '@/lib/utils';
 import SecurityHero from './security/SecurityHero';
@@ -34,7 +35,8 @@ function LiveView({ c, live, radius, className }: CameraViewProps) {
 }
 
 export default function ProSecurity() {
-  const { home, act, camerasById, isLoading, isEmpty, offline } = useSecurityHome();
+  const { home, act, camerasById, allCameras, isLoading, isEmpty, offline } = useSecurityHome();
+  const [pickerOpen, setPickerOpen] = useState(false);
   const box = useBoxSize<HTMLDivElement>({ width: 375, height: 0 });
   const width = box.width;
   const haUrl = useAutoLayoutStore((s) => s.serverUrl);
@@ -59,8 +61,8 @@ export default function ProSecurity() {
   ];
   const cards: PageCard[] = [
     { key: 'status', section: 'status', name: 'Status', sizes: ['l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <div className="h-full [&>section]:min-h-full"><SecurityHero home={home} width={w} act={act} /></div>) },
-    ...(home.cameras.length
-      ? [{ key: 'cameras', section: 'cameras', name: 'Cameras', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <Stage home={home} width={w} View={LiveView} />) } satisfies PageCard]
+    ...(allCameras.length
+      ? [{ key: 'cameras', section: 'cameras', name: 'Cameras', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <Stage home={home} width={w} View={LiveView} onChooseCameras={() => setPickerOpen(true)} />) } satisfies PageCard]
       : []),
     ...home.devices.map((d) => ({
       key: d.entityId,
@@ -79,6 +81,7 @@ export default function ProSecurity() {
     <CameraEntities.Provider value={camerasById}>
       <div ref={box.ref} className="min-w-0">
         {isLoading ? <SecurityLoading width={width} /> : isEmpty ? <SecurityEmpty haUrl={haUrl} /> : offline ? <SecurityError lastSeen={lastSeen.current} onRetry={retry}>{page}</SecurityError> : page}
+        <CameraPickerModal isOpen={pickerOpen} onOpenChange={setPickerOpen} />
       </div>
     </CameraEntities.Provider>
   );

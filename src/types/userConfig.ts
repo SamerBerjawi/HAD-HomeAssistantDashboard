@@ -213,6 +213,7 @@ export interface UserDashboardConfig {
     proAreaLayouts?: Record<string, unknown>;
     defaultOverviewTab?: string;
     roomDefaultViews?: Record<string, 'all' | 'now'>;
+    selectedCameras?: string[] | null;
   };
   layoutSharing?: LayoutSharingConfig;
   userLayouts?: Record<string, UserLayoutOverlay>;

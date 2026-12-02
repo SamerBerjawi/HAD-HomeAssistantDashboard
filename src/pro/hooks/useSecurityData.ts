@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useUserConfig } from '@/contexts/ConfigContext';
 import { classifyBinarySensors, isBatteryEntity } from '@/lib/entityClassifiers';
-import { getConfiguredRtspCameras } from '@/lib/cameraSources';
+import { resolveSelectedCameras } from '../lib/cameraSelection';
 import type { ResolvedEntity } from '@/types';
 import { LOW_BATTERY_THRESHOLD, type DeviceKind } from '../lib/securityLogic';
 
@@ -52,7 +52,7 @@ export function useSecurityData() {
     const locks = (domainGroups['lock'] || []).filter(isVisible);
     const garages = (domainGroups['cover'] || []).filter((c) => isVisible(c) && isSecurityCover(c));
     const sirens = (domainGroups['siren'] || []).filter(isVisible);
-    const cameras = getConfiguredRtspCameras(config.cameras?.sources, domainGroups['camera'] || []);
+    const { visible: cameras, all: allCameras } = resolveSelectedCameras(config.cameras?.sources, domainGroups['camera'] || [], config.preferences?.selectedCameras);
     const people = [...(domainGroups['person'] || [])].filter(isVisible);
     const { doorSensors, windowSensors, motionSensors, leakSensors, smokeSensors } =
       classifyBinarySensors((domainGroups['binary_sensor'] || []).filter(isVisible));
@@ -127,6 +127,7 @@ export function useSecurityData() {
       garages,
       sirens,
       cameras,
+      allCameras,
       people,
       doorSensors,
       windowSensors,
@@ -157,12 +158,12 @@ export function useSecurityData() {
         locks.length +
         garages.length +
         sirens.length +
-        cameras.length +
+        allCameras.length +
         doorSensors.length +
         windowSensors.length +
         motionSensors.length +
         leakSensors.length +
         smokeSensors.length
     };
-  }, [domainGroups, selectedAlarmEntityId, isLoading, serverUrl, config.cameras?.sources]);
+  }, [domainGroups, selectedAlarmEntityId, isLoading, serverUrl, config.cameras?.sources, config.preferences?.selectedCameras]);
 }

@@ -67,5 +67,5 @@ export function useSecurityHome() {
     [call, setOptimistic]
   );
 
-  return { home, act, camerasById, isLoading: data.isLoading, isEmpty: data.total === 0, offline: connection === 'disconnected' };
+  return { home, act, camerasById, allCameras: data.allCameras, isLoading: data.isLoading, isEmpty: data.total === 0, offline: connection === 'disconnected' };
 }

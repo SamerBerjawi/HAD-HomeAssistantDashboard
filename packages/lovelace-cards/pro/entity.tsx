@@ -133,7 +133,7 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
     },
   };
   return <div ref={frame} className="h-full min-h-0 w-full">
-    {model.kind === 'camera' && <CameraWindow e={model} {...props} liveView={model.live ? (
+    {model.kind === 'camera' && <CameraWindow e={model} {...props} canFullscreen liveView={model.live ? (
       <ProCameraPlayer camera={selected} live className="pointer-events-none absolute inset-0 size-full overflow-hidden" onStatus={status => {
         if (status === 'error') {
           setCameraLive(false);

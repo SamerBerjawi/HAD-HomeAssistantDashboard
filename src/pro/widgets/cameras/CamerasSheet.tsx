@@ -7,19 +7,25 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Camera01Icon, Cancel01Icon, FullScreenIcon, Motion01Icon, Video01Icon, VideoOffIcon } from '@hugeicons/core-free-icons';
+import { Camera01Icon, Cancel01Icon, FilterIcon, FullScreenIcon, Motion01Icon, Video01Icon, VideoOffIcon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
+import { useUserConfig } from '@/contexts/ConfigContext';
 import { captureAndDownloadSnapshot } from '@/services/cameraIntegrationService';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { ProCameraPlayer, type ProCameraPlayerHandle } from '../../components/security/ProCameraPlayer';
 import type { CameraStreamStatus } from '../../hooks/useWebRtcCamera';
+import { resolveSelectedCameras } from '../../lib/cameraSelection';
 import type { ProOverviewCamerasModel } from '../../lib/overviewSecurity';
 import type { ResolvedEntity } from '@/types';
 import { cameraDetectionSensorIds } from '../../lib/cameraSensors';
 import { RecentEvents } from '../shared/sheet/RecentEvents';
 import { DetailSheet, SheetHero, SheetSection } from '../shared/sheet/SheetKit';
 import type { WidgetSheetProps } from '../types';
+import { CameraPickerModal } from './CameraPickerModal';
 import { withFeatured } from './useCamerasModel';
+import { COVER, useCameraFullscreen } from './useFullscreen';
+
+const NONE: ResolvedEntity[] = [];
 
 /** What the chosen camera saw (owner review 2026-11-20): its motion and AI detection sensors' last 24 h. */
 function CameraEvents({ camera, name }: { camera: ResolvedEntity; name: string }) {
@@ -40,10 +46,18 @@ const GLASS = 'pro-touch-44 size-9 min-w-0 rounded-full bg-black/45 text-white r
 
 export default function CamerasSheet({ model, itemId, onClose }: WidgetSheetProps<ProOverviewCamerasModel>) {
   const serverUrl = useAutoLayoutStore((s) => s.serverUrl);
+  const haCameras = useAutoLayoutStore((s) => s.domainGroups['camera'] ?? NONE);
+  const { config } = useUserConfig();
+  const { all } = useMemo(
+    () => resolveSelectedCameras(config.cameras?.sources, haCameras, config.preferences?.selectedCameras),
+    [config.cameras?.sources, haCameras, config.preferences?.selectedCameras]
+  );
   const [selected, setSelected] = useState<string | null>(itemId ?? null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const m = withFeatured(model, selected);
   const cam = m.featuredCamera;
   const player = useRef<ProCameraPlayerHandle>(null);
+  const fullscreen = useCameraFullscreen<HTMLElement>();
   const [status, setStatus] = useState<CameraStreamStatus>('idle');
   const [note, setNote] = useState<string | null>(null);
   const snapshot = async () => {
@@ -55,7 +69,7 @@ export default function CamerasSheet({ model, itemId, onClose }: WidgetSheetProp
   const badge = !cam ? null : cam.isOffline ? 'Offline' : cam.hasMotion ? 'Motion' : status === 'live' ? 'Live' : 'Still';
 
   const hero = cam ? (
-    <section aria-label={cam.name} className="relative aspect-video w-full overflow-hidden rounded-[22px] bg-black text-white">
+    <section ref={fullscreen.ref} aria-label={cam.name} className={cn('relative aspect-video w-full overflow-hidden rounded-[22px] bg-black text-white', fullscreen.active && COVER)}>
       <ProCameraPlayer key={cam.entityId} ref={player} camera={cam.entity} live onStatus={setStatus} className="absolute inset-0 size-full" />
       {cam.isOffline ? (
         <div className="absolute inset-0 grid place-items-center bg-black/55 text-white/75">
@@ -76,12 +90,21 @@ export default function CamerasSheet({ model, itemId, onClose }: WidgetSheetProp
           <Button isIconOnly size="sm" variant="ghost" aria-label="Save snapshot" isDisabled={status !== 'live'} onPress={() => void snapshot()} className={GLASS}>
             <HugeiconsIcon icon={Camera01Icon} size={16} />
           </Button>
-          <Button isIconOnly size="sm" variant="ghost" aria-label="Full screen" onPress={() => player.current?.enterFullscreen()} className={GLASS}>
-            <HugeiconsIcon icon={FullScreenIcon} size={16} />
+          <Button
+            isIconOnly
+            size="sm"
+            variant="ghost"
+            aria-label={fullscreen.active ? 'Exit full screen' : 'Full screen'}
+            onPress={fullscreen.active ? fullscreen.exit : fullscreen.enter}
+            className={GLASS}
+          >
+            <HugeiconsIcon icon={fullscreen.active ? Cancel01Icon : FullScreenIcon} size={16} />
           </Button>
-          <Button isIconOnly size="sm" variant="ghost" aria-label="Close" onPress={onClose} className={GLASS}>
-            <HugeiconsIcon icon={Cancel01Icon} size={16} />
-          </Button>
+          {fullscreen.active ? null : (
+            <Button isIconOnly size="sm" variant="ghost" aria-label="Close" onPress={onClose} className={GLASS}>
+              <HugeiconsIcon icon={Cancel01Icon} size={16} />
+            </Button>
+          )}
         </span>
       </div>
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-3 pt-8">
@@ -98,10 +121,28 @@ export default function CamerasSheet({ model, itemId, onClose }: WidgetSheetProp
     <DetailSheet title="Cameras details" onClose={onClose} hero={hero}>
       {note ? <p className="text-xs text-warning">{note}</p> : null}
       {cam ? <CameraEvents camera={cam.entity} name={cam.name} /> : null}
+      {all.length > 0 && (!cam || m.cameras.length <= 1) ? (
+        <div className="flex justify-end">
+          <Button size="sm" variant="tertiary" onPress={() => setPickerOpen(true)} className="h-8 gap-1.5 rounded-full px-3 text-xs">
+            <HugeiconsIcon icon={FilterIcon} size={14} />
+            Choose cameras
+          </Button>
+        </div>
+      ) : null}
       {cam && m.cameras.length > 1 ? (
         <SheetSection
           title="All cameras"
-          aside={[m.motionCount ? `${m.motionCount} motion` : null, m.offlineCount ? `${m.offlineCount} offline` : null].filter(Boolean).join(' · ') || `${m.totalCount}`}
+          aside={
+            <span className="inline-flex items-center gap-2">
+              <span>{[m.motionCount ? `${m.motionCount} motion` : null, m.offlineCount ? `${m.offlineCount} offline` : null].filter(Boolean).join(' · ') || `${m.totalCount}`}</span>
+              {all.length > 0 ? (
+                <Button size="sm" variant="tertiary" onPress={() => setPickerOpen(true)} className="h-7 gap-1 rounded-full px-2.5 text-xs">
+                  <HugeiconsIcon icon={FilterIcon} size={13} />
+                  Choose cameras
+                </Button>
+              ) : null}
+            </span>
+          }
           plain
         >
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -129,6 +170,7 @@ export default function CamerasSheet({ model, itemId, onClose }: WidgetSheetProp
           </div>
         </SheetSection>
       ) : null}
+      <CameraPickerModal isOpen={pickerOpen} onOpenChange={setPickerOpen} />
     </DetailSheet>
   );
 }
