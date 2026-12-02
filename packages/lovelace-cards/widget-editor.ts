@@ -79,7 +79,7 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
           ...(id === 'switch-entity' ? [{name:'display_role',selector:{select:{options:['auto','switch','plug','helper','light']}}}] : []),
           ...(designs.length > 1 ? [{name:'design', selector:{select:{options:designs.map(d=>({value:d.id,label:d.name}))}}}] : []),
           ...((id.endsWith('-page') && id !== 'room-page') || NO_ENTITIES.includes(domains[0]) ? [] : [singleEntity ? {name:'entity', selector:{entity:{filter:[{domain:domains, ...(id === 'opening-entity' ? {device_class:[...OPENING_CLASSES]} : {})}]}}} : id === 'room' || id === 'room-page' ? {name:'area', selector:{area:{}}} : domains[0] === 'area' ? { name: 'areas', selector: { area: { multiple: true } } } : { name: 'entities', selector: { entity: { filter: [{ domain: domains }], multiple: true } } }]),
-          ...(id === 'areas' || id === 'room' || id === 'room-page' ? [{name:'room_navigation', selector:{select:{mode:'dropdown', options:[{value:'dialog',label:'In a pop-up'},{value:'subview',label:'On the room’s own view'}]}}}] : []),
+          ...(id === 'areas' || id === 'room' || id === 'room-page' || id === 'rooms-page' ? [{name:'room_navigation', selector:{select:{mode:'dropdown', options:[{value:'dialog',label:'In a pop-up'},{value:'subview',label:'On the room’s own view'}]}}}] : []),
           {name:'ha_theme', selector:{boolean:{}}},
           ...(id === 'room' ? [
               {name:'metric', selector:{select:{options:[{value:'temperature',label:'Temperature'},{value:'humidity',label:'Humidity'}]}}},

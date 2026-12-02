@@ -1,62 +1,35 @@
 /**
  * The at-home dashboard's form in HA's dashboard editor (Edit dashboard): which pages show and
- * their order, room tiles (look, size, which rooms and their order), and the HA theme colour. The
- * Overview and every page have their own Customize button since 2026-11-30. HA's own ha-form and its
- * reorderable multi-select, so it looks and works like HA's built-in dashboards; it saves the
- * strategy options `generateDashboard` reads.
+ * their order, and the HA theme colour. The Overview, Rooms and every page have their own
+ * Customize button. HA's own ha-form and its reorderable multi-select, so it looks and works like
+ * HA's built-in dashboards; it saves the strategy options `generateDashboard` reads.
  */
-import { TILE_SIZES, VIEW_CHOICES, ordered, strings, type Choice, type Options } from './strategy';
-import { SIZES, roomDefaults, roomLabels } from '../widget-editor';
+import { VIEW_CHOICES, ordered, strings, type Choice, type Options } from './strategy';
 
 type Config = Options & { type: string; [key: string]: unknown };
-type Data = { pages: string[]; ha_theme: boolean; rooms?: string[]; room_size?: string; [key: string]: unknown };
-const DEFAULT = 'default';
-const record = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+type Data = { pages: string[]; ha_theme: boolean; [key: string]: unknown };
 
 /** The ticked choices in order, as the multi-select shows them. */
 const shown = (choices: Choice[], hide: unknown, order: unknown) => ordered(choices, (c) => c.value, strings(order)).map((c) => c.value).filter((v) => !strings(hide).includes(v));
 
 /** Back to options: what isn't ticked is hidden; the order is saved only when it isn't the default. */
-export function toOptions(config: Config, data: Data, rooms: Choice[] = []): Config {
+export function toOptions(config: Config, data: Data): Config {
   const next: Config = { ...config };
-  const set = (hideKey: keyof Options, orderKey: keyof Options | null, choices: Choice[], picked: string[]) => {
-    const hide = choices.map((c) => c.value).filter((v) => !picked.includes(v));
-    if (hide.length) next[hideKey] = hide; else delete next[hideKey];
-    if (!orderKey) return;
-    const byDefault = choices.map((c) => c.value).filter((v) => picked.includes(v));
-    if (picked.join() !== byDefault.join()) next[orderKey] = picked; else delete next[orderKey];
-  };
-  set('hide_views', 'view_order', VIEW_CHOICES, data.pages ?? []);
-  if (rooms.length) set('hide_rooms', 'room_order', rooms, data.rooms ?? []);
-  const keep = (key: keyof Options, value: Record<string, unknown>) => { if (Object.keys(value).length) next[key] = value; else delete next[key]; };
-  keep('room_options', Object.fromEntries(Object.keys(roomDefaults).filter((k) => k in data && data[k] !== roomDefaults[k]).map((k) => [k, data[k]])));
-  if (data.room_size && data.room_size !== DEFAULT) next.room_size = data.room_size; else delete next.room_size;
+  const hide = VIEW_CHOICES.map((c) => c.value).filter((v) => !(data.pages ?? []).includes(v));
+  if (hide.length) next.hide_views = hide; else delete next.hide_views;
+  const byDefault = VIEW_CHOICES.map((c) => c.value).filter((v) => (data.pages ?? []).includes(v));
+  if ((data.pages ?? []).join() !== byDefault.join()) next.view_order = data.pages ?? []; else delete next.view_order;
   if (data.ha_theme) next.ha_theme = true; else delete next.ha_theme;
   return next;
 }
 
-const multi = (options: Choice[], reorder: boolean) => ({ select: { multiple: true, reorder, options } });
-const sizeLabel = (size: string) => (TILE_SIZES[size] ? `Tile ${size.replace('x', ' × ')}` : size === '2x0.5' ? 'Strip 2 × ½' : size.replace('x', ' × '));
-/** Size dropdown choices: Default, HA's tile sizes, then the sizes the card itself offers (it says so in its static `sizes`). */
-function sizeSelect(card: string) {
-  const own = (customElements.get(`at-home-${card}-card`) as unknown as { sizes?: string[] } | undefined)?.sizes ?? SIZES.filter((s) => s !== '2x0.5');
-  return { select: { mode: 'dropdown', options: [DEFAULT, ...Object.keys(TILE_SIZES), ...own].map((value) => ({ value, label: value === DEFAULT ? 'Default' : sizeLabel(value) })) } };
-}
-const schema = (rooms: Choice[]) => [
-  { name: 'pages', selector: multi(VIEW_CHOICES, true) },
-  { type: 'expandable', name: '', flatten: true, title: 'Room tiles', schema: [
-    ...(rooms.length ? [{ name: 'rooms', selector: multi(rooms, true) }] : []),
-    { name: 'room_size', selector: sizeSelect('room') },
-    { name: 'metric', selector: { select: { options: [{ value: 'temperature', label: 'Temperature' }, { value: 'humidity', label: 'Humidity' }] } } },
-    ...Object.keys(roomDefaults).filter((k) => k !== 'metric').map((name) => ({ name, selector: { boolean: {} } })),
-  ] },
+const schema = [
+  { name: 'pages', selector: { select: { multiple: true, reorder: true, options: VIEW_CHOICES } } },
   { name: 'ha_theme', selector: { boolean: {} } },
 ];
-const LABELS: Record<string, string> = { ...roomLabels, pages: 'Pages', rooms: 'Rooms', room_size: 'Room tile size', ha_theme: 'Use my Home Assistant theme colour' };
+const LABELS: Record<string, string> = { pages: 'Pages', ha_theme: 'Use my Home Assistant theme colour' };
 const HELP: Record<string, string> = {
   pages: 'Drag to reorder. A page shows only when your home has what it needs. The Overview is always first. To arrange a page’s cards, open it and select Customize.',
-  rooms: 'Drag to reorder the Rooms view; remove a room to hide its tile. Its own view stays.',
-  room_size: 'Every room tile on the Rooms view.',
   ha_theme: 'Every card takes your HA theme’s primary colour instead of HAD’s page colours.',
 };
 
@@ -64,36 +37,27 @@ const tag = 'at-home-strategy-editor';
 if (!customElements.get(tag)) {
   customElements.define(tag, class extends HTMLElement {
     private config: Config = { type: 'custom:at-home' };
-    private rooms: Choice[] = [];
     private readonly form = document.createElement('ha-form') as HTMLElement & { hass?: unknown; data?: Data; schema?: unknown[]; computeLabel?: (f: { name: string }) => string; computeHelper?: (f: { name: string }) => string };
 
     constructor() {
       super();
       this.attachShadow({ mode: 'open' }).append(this.form);
-      this.form.schema = schema([]);
+      this.form.schema = schema;
       this.form.computeLabel = (f) => LABELS[f.name] ?? f.name;
       this.form.computeHelper = (f) => HELP[f.name] ?? '';
       this.form.addEventListener('value-changed', (event) => {
         event.stopPropagation();
-        this.config = toOptions(this.config, (event as CustomEvent<{ value: Data }>).detail.value, this.rooms);
+        this.config = toOptions(this.config, (event as CustomEvent<{ value: Data }>).detail.value);
         this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this.config }, bubbles: true, composed: true }));
       });
     }
-    set hass(hass: { areas?: Record<string, { area_id: string; name: string }> }) {
+    set hass(hass: unknown) {
       this.form.hass = hass;
-      const rooms = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name)).map((a) => ({ value: a.area_id, label: a.name }));
-      if (rooms.map((r) => r.value + r.label).join() === this.rooms.map((r) => r.value + r.label).join()) return;
-      this.rooms = rooms;
-      this.form.schema = schema(rooms);
-      this.setConfig(this.config);
     }
     setConfig(config: Config) {
       this.config = config;
       this.form.data = {
         pages: shown(VIEW_CHOICES, config.hide_views, config.view_order),
-        rooms: shown(this.rooms, config.hide_rooms, config.room_order),
-        room_size: typeof config.room_size === 'string' ? config.room_size : DEFAULT,
-        ...roomDefaults, ...record(config.room_options),
         ha_theme: config.ha_theme === true,
       };
     }

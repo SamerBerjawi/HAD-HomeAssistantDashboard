@@ -19,6 +19,7 @@ import { useRoomsEditor, type RoomsDraft } from '../hooks/useRoomsEditor';
 import type { DeviceType } from '../lib/overviewLayout';
 import { buildRoomsPage, type RoomsPageModel } from '../lib/roomsPage';
 import { useDerivedModel } from '../widgets/shared/entities';
+import { useOpenArea } from '../widgets/shared/navigate';
 import RoomPage from './room/RoomPage';
 import { RoomsCustomizeSheet } from './rooms/RoomsCustomizeSheet';
 import RoomsExplorer, { type RoomsExplorerEditProps } from './rooms/RoomsExplorer';
@@ -67,7 +68,8 @@ export default function ProRooms() {
 
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [settingsAreaId, setSettingsAreaId] = useState<string | null>(null);
-  const selectedAreaId = useAutoLayoutStore((s) => s.selectedAreaId);
+  const openArea = useOpenArea();
+  const selectedAreaId = useAutoLayoutStore((s) => s.selectedAreaId ?? null);
   const setSelectedAreaId = useAutoLayoutStore((s) => s.setSelectedAreaId);
   const savedScrollTop = useRef(0);
   const prevAreaRef = useRef<string | null>(selectedAreaId);
@@ -81,6 +83,10 @@ export default function ProRooms() {
 
   const openRoom = useCallback(
     (areaId: string, replace = false) => {
+      if (!setSelectedAreaId) {
+        openArea(areaId);
+        return;
+      }
       if (!selectedAreaId) {
         const mainEl = document.querySelector('main');
         savedScrollTop.current = mainEl ? mainEl.scrollTop : window.scrollY;
@@ -96,7 +102,7 @@ export default function ProRooms() {
       }
       setSelectedAreaId(areaId);
     },
-    [selectedAreaId, setSelectedAreaId]
+    [openArea, selectedAreaId, setSelectedAreaId]
   );
 
   const backToRooms = useCallback(() => {

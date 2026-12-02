@@ -57,7 +57,7 @@ export async function uploadPhoto(hass: Hass, fileOrDataUrl: File | string) {
 }
 export function useUserConfig() {
   const runtime = useRuntime();
-  return {...runtime, setDragActive:ignore, uploadVehicleAsset:(file: File | string) => uploadPhoto(runtime.hass, file), currentUser:runtime.hass.user};
+  return {...runtime, setDragActive:ignore, flushPendingSave:async()=>{}, uploadVehicleAsset:(file: File | string) => uploadPhoto(runtime.hass, file), currentUser:runtime.hass.user};
 }
 export function useLayoutScope() {
   const {config,updateConfig}=useRuntime();

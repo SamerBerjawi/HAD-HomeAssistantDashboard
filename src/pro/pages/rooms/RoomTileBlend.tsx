@@ -32,7 +32,7 @@ function RoomTileBlendImpl({ r, size, prefs, actions, onOpen, showStates = true,
   const icon = <HugeiconsIcon icon={roomIcon(r)} size={compact ? 18 : 17} className="pro-rb-ico shrink-0" />;
 
   return (
-    <div role="listitem" className="pro-rs pro-rb h-full min-w-0" data-size={size} data-level={f.ambient.level} data-picture={picture ? '' : undefined} style={f.ambientStyle}>
+    <div role="listitem" className="pro-rs pro-rb h-full min-w-0" data-size={size} data-level={f.ambient.level} data-picture={picture ? '' : undefined} data-no-glow={prefs.lightColorGlow ? undefined : ''} data-no-anim={prefs.animations ? undefined : ''} style={f.ambientStyle}>
       {picture ? <img src={picture} alt="" loading="lazy" decoding="async" className="pro-rb-pic" /> : null}
       <span aria-hidden className="pro-rs-haze" />
       <Button variant="ghost" onPress={() => onOpen(r.areaId)} aria-label={`Open ${r.name}${f.summary ? `: ${f.summary}` : ''}`} className="pro-rs-open absolute inset-0 z-0 h-full w-full min-w-0 rounded-[inherit] p-0" />

@@ -11,25 +11,13 @@ describe('custom:at-home dashboard strategy', () => {
     },
   };
 
-  it('groups rooms by floor level, then other areas, and drops empty floors', () => {
-    const [, rooms] = generateDashboard(hass).views as { sections: { cards: { heading?: string; area?: string }[] }[] }[];
-    expect(rooms.sections.map((s) => [s.cards[0].heading, ...s.cards.slice(1).map((c) => c.area)])).toEqual([
-      ['Ground', 'kitchen', 'living'], ['Upstairs', 'bed'], ['Other areas', 'garden'],
-    ]);
-  });
-
-  it('adds a room page subview per area that room tiles navigate to', () => {
+  it('renders HAD’s Rooms page in a panel view, with a room page subview per area', () => {
     const [, rooms, ...subviews] = generateDashboard(hass).views as Record<string, unknown>[];
-    expect(rooms.path).toBe('rooms');
+    expect(rooms).toMatchObject({ path: 'rooms', type: 'panel', cards: [{ type: 'custom:at-home-rooms-page-card', room_navigation: 'subview' }] });
     expect(subviews.map((v) => [v.path, v.subview])).toEqual([['room-bed', true], ['room-garden', true], ['room-kitchen', true], ['room-living', true]]);
     expect(subviews[0].cards).toEqual([{ type: 'custom:at-home-room-page-card', area: 'bed', room_navigation: 'subview' }]);
     expect(customElements.get('ll-strategy-dashboard-at-home')).toBeDefined();
     expect((window as unknown as { customStrategies: { type: string }[] }).customStrategies.filter((x) => x.type === 'at-home')).toHaveLength(1);
-  });
-
-  it('titles the only section Rooms when there are no floors', () => {
-    const [, rooms] = generateDashboard({ areas: hass.areas }).views as { sections: { cards: { heading?: string }[] }[] }[];
-    expect(rooms.sections.map((s) => s.cards[0].heading)).toEqual(['Rooms']);
   });
 
   it('opens on HAD’s Overview page, which has its own editor', () => {
@@ -103,27 +91,5 @@ describe('custom:at-home dashboard strategy', () => {
     const next = toOptions({ type: 'custom:at-home' }, { ...base, pages: ['media', ...all(VIEW_CHOICES).filter((p) => p !== 'media' && p !== 'energy')], ha_theme: true });
     expect(next).toEqual({ type: 'custom:at-home', hide_views: ['energy'], view_order: next.view_order, ha_theme: true });
     expect((next.view_order as string[])[0]).toBe('media');
-  }, 20_000); // importing the editor alone takes seconds under the full suite
-
-  it('styles room tiles, and hides and orders rooms', () => {
-    const views = generateDashboard(hass, {}, { room_size: '2x0.5', room_options: { metric: 'humidity' }, hide_rooms: ['garden'], room_order: ['living'] }).views as { path: string; sections?: { cards: Record<string, unknown>[] }[] }[];
-    const rooms = views[1].sections!;
-    expect(rooms.map((s) => s.cards.slice(1).map((c) => c.area))).toEqual([['living', 'kitchen'], ['bed']]);
-    expect(rooms[0].cards[1]).toMatchObject({ size: '2x0.5', room_options: { metric: 'humidity' } });
-    expect(views.some((v) => v.path === 'room-garden')).toBe(true);
-  });
-
-  it('the dashboard editor saves room tiles and rooms only when changed', async () => {
-    const { toOptions } = await import('../../packages/lovelace-cards/pro/strategy-editor');
-    const { VIEW_CHOICES } = await import('../../packages/lovelace-cards/pro/strategy');
-    const { roomDefaults } = await import('../../packages/lovelace-cards/widget-editor');
-    const all = (c: { value: string }[]) => c.map((x) => x.value);
-    const rooms = [{ value: 'bed', label: 'Bedroom' }, { value: 'kitchen', label: 'Kitchen' }];
-    const base = { pages: all(VIEW_CHOICES), ha_theme: false, rooms: ['bed', 'kitchen'], room_size: 'default', ...roomDefaults };
-    expect(toOptions({ type: 'custom:at-home', room_size: '2x1' }, base, rooms)).toEqual({ type: 'custom:at-home' });
-    expect(toOptions({ type: 'custom:at-home' }, { ...base, rooms: ['kitchen'], room_size: '2x1', metric: 'humidity' }, rooms)).toEqual({
-      type: 'custom:at-home', hide_rooms: ['bed'], room_options: { metric: 'humidity' }, room_size: '2x1',
-    });
-    expect(toOptions({ type: 'custom:at-home', hide_rooms: ['x'] }, base)).toEqual({ type: 'custom:at-home', hide_rooms: ['x'] });
   }, 20_000); // importing the editor alone takes seconds under the full suite
 });

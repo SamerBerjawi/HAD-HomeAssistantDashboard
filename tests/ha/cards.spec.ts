@@ -59,10 +59,11 @@ test('a tap sends a real service call', async () => {
 
 test('the at-home strategy opens a room as a subview and goes back', async () => {
   await page.goto(`/${STRATEGY_DASHBOARD}/rooms`);
-  const tile = card('room').first();
-  await expect(tile).toBeVisible({ timeout: 30_000 });
-  expect(await card('room').count()).toBeGreaterThan(0);
-  await tile.getByRole('button', { name: /^Open / }).first().click();
+  const roomsPage = card('rooms-page');
+  await expect(roomsPage).toBeVisible({ timeout: 30_000 });
+  const openBtn = roomsPage.getByRole('button', { name: /^Open / }).first();
+  await expect(openBtn).toBeVisible({ timeout: 30_000 });
+  await openBtn.click();
   await expect(page).toHaveURL(new RegExp(`/${STRATEGY_DASHBOARD}/room-[^/]+$`));
   const roomPage = card('room-page');
   await expect(roomPage).toBeVisible();

@@ -1,18 +1,16 @@
 /**
- * Dashboard strategy `custom:at-home`: HAD's Overview with its own editor (Customize, since 2026-11-30), a Rooms view
- * with one section per floor, and a subview per area holding its room page, so opening a room is
+ * Dashboard strategy `custom:at-home`: HAD's Overview and Rooms with their own editors (Customize),
+ * and a subview per area holding its room page, so opening a room is
  * a real HA navigation instead of a dialog. Energy (when HA's Energy is set up), Security, Media, Mobility, Health, Vacuums, System and Network get a panel view
  * with their whole page when the house has one. Options, all set from HA's dashboard editor (`strategy-editor.ts`):
- * `hide_views`/`view_order` (HAD's "Pages in the menu"; the Overview always stays first), `room_size` and `room_options` for every room tile,
- * `hide_rooms`/`room_order` (area ids) for the Rooms view and the Overview's Rooms card, and `ha_theme: true` to give every card HA's theme colour.
+ * `hide_views`/`view_order` (HAD's "Pages in the menu"; the Overview always stays first), and `ha_theme: true` to give every card HA's theme colour.
  */
 import { MOTION_CLASSES, OPENING_CLASSES, SAFETY_CLASSES } from '../../../src/pro/areas/ha/haTileModels';
 
 type Area = { area_id: string; name: string; floor_id?: string | null };
-type Floor = { floor_id: string; name: string; level?: number | null };
 type State = { entity_id: string; attributes: { device_class?: string } };
 type StrategyHass = {
-  areas?: Record<string, Area>; floors?: Record<string, Floor>; states?: Record<string, State>;
+  areas?: Record<string, Area>; states?: Record<string, State>;
   entities?: Record<string, { hidden?: boolean; entity_category?: string | null }>;
   devices?: Record<string, unknown>;
   callWS?: <T>(message: Record<string, unknown>) => Promise<T>;
@@ -42,12 +40,6 @@ const PAGES: { title: string; path: string; icon: string; uses: (states: State[]
 export type Choice = { value: string; label: string };
 /** What the dashboard editor offers, in the default order. A page or card still shows only when the house can use it. */
 export const VIEW_CHOICES: Choice[] = [{ value: 'rooms', label: 'Rooms' }, ...PAGES.map((p) => ({ value: p.path, label: p.title }))];
-// HA's own sizes below the cards' designs (columns × rows), set as grid_options; the rest are the cards' presets.
-export const TILE_SIZES: Record<string, { columns: number; rows: number }> = { '3x1': { columns: 3, rows: 1 }, '6x1': { columns: 6, rows: 1 } };
-const PRESETS = ['2x0.5', '1x1', '2x1', '1x2', '2x2'];
-/** A card's config for a size from the options; nothing when it isn't one. */
-export const sized = (size: unknown) => (typeof size !== 'string' ? {} : TILE_SIZES[size] ? { grid_options: TILE_SIZES[size] } : PRESETS.includes(size) ? { size } : {});
-const record = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 export const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 /** `items` in the user's `order`: the ones it lists first, in its order, then the rest in their default order. */
@@ -57,33 +49,23 @@ export function ordered<T>(items: readonly T[], id: (item: T) => string, order: 
 }
 
 type Card = { type: string; [key: string]: unknown };
-type View = { path: string; cards?: Card[]; sections?: { type: string; cards: Card[] }[]; [key: string]: unknown };
+type View = { path: string; cards?: Card[]; [key: string]: unknown };
 
 /** The strategy's own options, from the dashboard config (`strategy: {type: custom:at-home, ...}`). */
 export type Options = {
-  hide_views?: unknown; view_order?: unknown; ha_theme?: unknown; room_size?: unknown; room_options?: unknown; hide_rooms?: unknown; room_order?: unknown;
+  hide_views?: unknown; view_order?: unknown; ha_theme?: unknown;
 };
 
 export function generateDashboard(hass: StrategyHass, found: Found = {}, options: Options = {}) {
   const hidden = new Set(strings(options.hide_views));
   const allAreas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
-  const hiddenRooms = new Set(strings(options.hide_rooms));
-  const areas = ordered(allAreas, (a) => a.area_id, strings(options.room_order)).filter((a) => !hiddenRooms.has(a.area_id));
-  const roomOptions = record(options.room_options);
-  const floors = Object.values(hass.floors ?? {}).sort((a, b) => (a.level ?? 0) - (b.level ?? 0) || a.name.localeCompare(b.name));
-  const room = (area: Area) => ({ type: 'custom:at-home-room-card', area: area.area_id, room_navigation: 'subview', ...(Object.keys(roomOptions).length ? { room_options: roomOptions } : {}), ...sized(options.room_size) });
-  const section = (heading: string, members: Area[]) => ({ type: 'grid', cards: [{ type: 'heading', heading }, ...members.map(room)] });
-  const known = new Set(floors.map((f) => f.floor_id));
-  const sections = floors.map((f) => section(f.name, areas.filter((a) => a.floor_id === f.floor_id)));
-  const loose = areas.filter((a) => !a.floor_id || !known.has(a.floor_id));
-  if (loose.length) sections.push(section(floors.length ? 'Other areas' : 'Rooms', loose));
   const states = usable(hass);
   const views: View[] = [
       { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'panel', cards: [{ type: 'custom:at-home-overview-page-card', room_navigation: 'subview' }] },
       ...ordered([{ title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', uses: () => true }, ...PAGES], (p) => p.path, strings(options.view_order))
         .filter((p) => !hidden.has(p.path) && p.uses(states, found))
         .map(({ title, path, icon }) => path === 'rooms'
-          ? { title, path, icon, type: 'sections', max_columns: 4, sections: sections.filter((s) => s.cards.length > 1) }
+          ? { title, path, icon, type: 'panel', cards: [{ type: 'custom:at-home-rooms-page-card', room_navigation: 'subview' }] }
           : { title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] }),
       // Hidden rooms keep their view, so links to them still work.
       ...allAreas.map((area) => ({
@@ -93,7 +75,7 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}, options
   ];
   if (options.ha_theme !== true) return { views };
   const themed = (cards: Card[]) => cards.map((c) => (c.type.startsWith('custom:at-home-') ? { ...c, ha_theme: true } : c));
-  return { views: views.map((v) => ({ ...v, ...(v.cards && { cards: themed(v.cards) }), ...(v.sections && { sections: v.sections.map((s) => ({ ...s, cards: themed(s.cards) })) }) })) };
+  return { views: views.map((v) => ({ ...v, ...(v.cards && { cards: themed(v.cards) }) })) };
 }
 
 const tag = 'll-strategy-dashboard-at-home';

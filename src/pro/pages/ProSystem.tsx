@@ -5,13 +5,14 @@
  * page states, as Mobility's and Vacuums'.
  * Since 2026-11-30 the tabs are sections of cards (each of their parts) the user arranges with Customize page.
  */
-import { useMemo, useRef } from 'react';
-import { RefreshIcon } from '@hugeicons/core-free-icons';
+import { useMemo, useRef, useState } from 'react';
+import { CpuIcon, DatabaseIcon, RefreshIcon } from '@hugeicons/core-free-icons';
 import type { HistoryTimeRange } from '@/hooks/useSystemMetrics';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import { useProPageHeader } from '../components/pageHeaderContext';
 import { useSystemHost } from '../hooks/useSystemHost';
 import { useNasHome } from '../hooks/useNasHome';
+import { SmoothTab } from '../ui/kokonutui/SmoothTab';
 import { useHostParts } from './system/HostTab';
 import { CustomPage, wideCard } from './layout/CustomPage';
 import { NotSetUp, PageLoading, Unreachable, WindowToggle } from './system/pageStates';
@@ -42,12 +43,25 @@ export default function ProSystem() {
   };
   const hostParts = useHostParts({ m: host.metrics, history: host.historyData, has: host.has, loadingHistory: host.isLoadingHistory, live: isLive });
   const { parts: nasParts, dialog } = useNasParts({ nas });
-  // Bare: each part's card already says what it is; the headings show while customizing.
-  const sections = [{ id: 'host', title: 'Home Assistant host', bare: true }, ...(nas.present ? [{ id: 'nas', title: nas.model.name || 'NAS', bare: true }] : [])];
-  const cards = [...(host.notSetUp ? [] : hostParts.map((p) => wideCard(p.id, 'host', p.title, p.node))), ...(nas.present ? nasParts.map((p) => wideCard(p.id, 'nas', p.title, p.node)) : [])];
+  const items = [
+    ...(host.notSetUp ? [] : [{ id: 'host', title: 'Home Assistant', icon: CpuIcon }]),
+    ...(nas.present ? [{ id: 'nas', title: nas.model.name || 'NAS', icon: DatabaseIcon }] : [])
+  ];
+  const [picked, setPicked] = useState<'host' | 'nas'>('host');
+  const tab = (items.some((i) => i.id === picked) ? picked : items[0]?.id ?? 'host') as 'host' | 'nas';
+  const activeTitle = items.find((i) => i.id === tab)?.title ?? (tab === 'nas' ? 'NAS' : 'Home Assistant');
+  const activeCards = (tab === 'nas' ? nasParts : hostParts).map((p) => wideCard(p.id, tab, p.title, p.node));
+  const header = (
+    <div className="flex flex-wrap items-center gap-2">
+      {items.length > 1 ? <SmoothTab items={items} value={tab} onChange={(id) => setPicked(id as 'host' | 'nas')} label="System sections" mobileIconOnlyInactive className="min-w-0" /> : null}
+      <div className="ml-auto">
+        <WindowToggle options={WINDOWS} value={host.timeRange} onChange={(v) => setRange(v as HistoryTimeRange)} />
+      </div>
+    </div>
+  );
   const page = (
     <>
-      <CustomPage id="system" label="System" sections={sections} cards={cards} header={<WindowToggle options={WINDOWS} value={host.timeRange} onChange={(v) => setRange(v as HistoryTimeRange)} />} />
+      <CustomPage key={tab} id={`system:${tab}`} label={activeTitle} sections={[{ id: tab, title: activeTitle, bare: true }]} cards={activeCards} header={header} />
       {dialog}
     </>
   );

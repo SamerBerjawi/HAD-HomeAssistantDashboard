@@ -62,7 +62,7 @@ export const ROOMS_TOGGLES: { key: RoomsToggle; group: 'page' | 'cards' | 'actio
   { key: 'showFacts', group: 'cards', label: 'Humidity and power' },
   { key: 'showAir', group: 'cards', label: 'Air quality', hint: 'CO₂, AQI or PM2.5 on large tiles' },
   { key: 'showPictures', group: 'cards', label: 'Area pictures', hint: 'The picture set for the area in Home Assistant, behind the tile' },
-  { key: 'lightColorGlow', group: 'cards', label: 'Glow in the lights’ colour' },
+  { key: 'lightColorGlow', group: 'cards', label: 'Ambient glow', hint: 'Soft colour glow from lights and activity' },
   { key: 'animations', group: 'cards', label: 'Animations', hint: 'Music bars and soft fades' },
   { key: 'actLights', group: 'actions', label: 'Lights', hint: 'Every light in the room on or off' },
   { key: 'showClimate', group: 'actions', label: 'Climate', hint: 'Heating or cooling, −/+ on the target' },
