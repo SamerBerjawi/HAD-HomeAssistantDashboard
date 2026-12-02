@@ -18,8 +18,6 @@ import { ElsewhereList } from './elsewhereConcepts';
 import { HeroImmersive, type HeroProps } from './heroConcepts';
 import { PlaysIn, shelvesFor } from './libraryConcepts';
 import { PickerAirPlay } from './pickerConcepts';
-import { Boxed } from '../../layout/Boxed';
-import { CustomPage, type PageCard, type PageSection } from '../../layout/CustomPage';
 
 /** The Immersive player in a sheet (phones and tablets: the mini bar and the list open it). */
 function PlayerSheet({ Hero, home, p, act, now, dark, width, isOpen, onOpenChange }: Omit<HeroProps, 'p'> & { Hero: ComponentType<HeroProps>; p: Player | null; isOpen: boolean; onOpenChange: (o: boolean) => void }) {
@@ -103,75 +101,3 @@ export default function MediaPage({ home, width, dark, act, Hero = HeroImmersive
   );
 }
 
-
-const SECTIONS: PageSection[] = [
-  { id: 'playing', title: 'Now playing', bare: true },
-  { id: 'start', title: 'Start something', bare: true },
-  { id: 'home', title: 'Playing in your home', bare: true },
-  { id: 'shelves', title: 'Your library', bare: true }
-];
-
-/**
- * The live Media page as cards the user arranges with Customize page (2026-11-30): Now playing (the
- * Immersive player, or the Room bar when nothing plays), Start something, Playing in your home and
- * each shelf. The Media Studio keeps `MediaPage`.
- */
-export function MediaCardsPage({ home, width, dark, act, onTarget }: Omit<MediaPageProps, 'Hero' | 'Picker' | 'Idle'>) {
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [sheet, setSheet] = useState(false);
-  const lead = leadPlayer(home, chosen);
-  const now = useTicking(home.now, home.players.some((p) => p.state === 'playing'));
-  const phone = width < 640;
-  const playing = !!lead && isActive(lead);
-  const target = libraryPlayer(home, lead);
-  const shelves = shelvesFor(home, target);
-  const recent = shelves.find((s) => s.kind === 'recent') ?? shelves.find((s) => s.kind !== 'apps');
-  const targetId = target?.id ?? null;
-  useEffect(() => onTarget?.(targetId), [targetId, onTarget]);
-  const cards: PageCard[] = [
-    {
-      key: 'playing',
-      section: 'playing',
-      name: 'Now playing',
-      sizes: ['w', 'l'],
-      size: { phone: 'l', wide: 'w' },
-      full: !playing,
-      fit: true,
-      render: () => <Boxed>{(w) => (playing && lead ? <HeroImmersive home={home} p={lead} act={act} now={now} dark={dark} width={w} /> : <IdleBar.Top home={home} target={target} act={act} width={w} dark={dark} onPick={setChosen} />)}</Boxed>
-    },
-    ...(recent
-      ? [{
-          key: 'start',
-          section: 'start',
-          name: 'Start something',
-          sizes: ['w', 'l'],
-          size: { phone: 'l', wide: 'l' },
-          full: true,
-          fit: true,
-          render: () => (
-            <Boxed>
-              {(w) => (
-                <section aria-label="Start something" className="flex flex-col gap-2.5">
-                  <h3 className="text-[19px] font-semibold tracking-tight">Start something</h3>
-                  <PlaysIn target={target} />
-                  <QuickGrid items={recent.items.slice(0, phone ? 6 : 8)} target={target} act={act} cols={w < 640 ? 2 : w < 1000 ? 3 : 4} />
-                </section>
-              )}
-            </Boxed>
-          )
-        } satisfies PageCard]
-      : []),
-    { key: 'home', section: 'home', name: 'Playing in your home', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, fit: true, render: () => <Boxed>{(w) => <ElsewhereList home={home} except={null} act={act} now={now} dark={dark} width={w} onOpen={(id) => { setChosen(id); setSheet(true); }} title="Playing in your home" />}</Boxed> },
-    ...shelves
-      .filter((s) => s !== recent)
-      .map((s) => ({ key: 'shelf:' + s.id, section: 'shelves', name: s.title, sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, fit: true, render: () => <ShelfRow shelf={s} target={target} act={act} tile={phone ? 128 : 150} /> }) satisfies PageCard)
-  ];
-  return (
-    <MediaDarkContext.Provider value={dark}>
-      <PickerContext.Provider value={PickerAirPlay}>
-        <CustomPage id="media" label="Media" sections={SECTIONS} cards={cards} />
-        <PlayerSheet Hero={HeroImmersive} home={home} p={lead} act={act} now={now} dark={dark} width={width} isOpen={sheet} onOpenChange={setSheet} />
-      </PickerContext.Provider>
-    </MediaDarkContext.Provider>
-  );
-}
