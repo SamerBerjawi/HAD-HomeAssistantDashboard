@@ -15,6 +15,7 @@ import { extractPaletteFromUrl } from '@/hooks/useAlbumArtColor';
 import type { ResolvedEntity } from '@/types';
 import { applySampleAction, type Artwork, type MediaAction, type MediaHome, type Shelf } from '../lib/mediaHome';
 import { sampleMediaHome } from '../lib/media/sampleMedia';
+import { lookupMediaArtwork, subscribeArtwork } from '../lib/media/artworkFallback';
 import { livePlayers, mediaCalls } from '../lib/media/live';
 import { appsShelf, foldersOf, noteRecent, recentShelf, shelfOf, type BrowseNode, type RecentEntry } from '../lib/media/library';
 import { useServiceCall } from '../widgets/shared/useServiceCall';
@@ -111,9 +112,21 @@ export function useMediaHome() {
     // `hueTick` re-reads the hues measured since.
     [media, registry, image, hueTick]
   );
+  useEffect(() => subscribeArtwork(() => setHueTick((t) => t + 1)), []);
+
   useEffect(() => {
     for (const p of players) measure(p.media?.art.src ?? null);
   }, [players, measure]);
+
+  useEffect(() => {
+    if (demo) return;
+    for (const e of media) {
+      if (['off', 'standby', 'unavailable', 'unknown'].includes(e.state)) continue;
+      const a = e.attributes ?? {};
+      if (a.entity_picture_local || a.entity_picture) continue;
+      void lookupMediaArtwork(a);
+    }
+  }, [demo, media]);
 
   // Recently played, kept on this device.
   const [recent, setRecent] = useState<RecentEntry[]>(readRecent);

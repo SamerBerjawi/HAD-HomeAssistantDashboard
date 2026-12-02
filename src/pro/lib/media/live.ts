@@ -10,6 +10,7 @@
 import type { HAEntityRegistryEntry, ResolvedEntity } from '@/types';
 import type { HaCall } from '../../areas/ha/haTileActions';
 import type { MediaAction, MediaKind, NowPlaying, Player, PlayerKind, PlayerState, Repeat } from '../mediaHome';
+import { peekFallbackArtwork } from './artworkFallback';
 
 /** HA's MediaPlayerEntityFeature bits. */
 export const F = {
@@ -78,7 +79,9 @@ function nowPlaying(e: ResolvedEntity, kind: PlayerKind, ctx: LiveContext): NowP
   const a = e.attributes;
   // AirPlay to a HomePod often sends no title: name the app or source, else the player itself.
   const title = str(a.media_title) ?? str(a.app_name) ?? str(a.source) ?? (e.name || str(a.friendly_name) || e.entity_id);
-  const src = ctx.image(str(a.entity_picture_local) ?? str(a.entity_picture));
+  const rawPic = str(a.entity_picture_local) ?? str(a.entity_picture);
+  const fb = rawPic ? null : peekFallbackArtwork(a);
+  const src = rawPic ? ctx.image(rawPic) : fb?.src ?? null;
   const mk = mediaKindOf(String(a.media_content_type ?? ''), kind, a);
   const duration = num(a.media_duration);
   const position = num(a.media_position);
@@ -88,7 +91,7 @@ function nowPlaying(e: ResolvedEntity, kind: PlayerKind, ctx: LiveContext): NowP
     title,
     subtitle: str(a.media_artist) ?? str(a.media_album_artist) ?? str(a.media_series_title) ?? str(a.media_channel) ?? (mk === 'app' ? null : str(a.app_name)),
     album: str(a.media_album_name),
-    art: { src, hue: ctx.hueOf(src) },
+    art: { src, hue: ctx.hueOf(src) ?? fb?.hue ?? null },
     app: kind === 'tv' ? str(a.app_name) ?? str(a.source) : null,
     duration: duration && duration > 0 ? duration : null,
     position: duration && duration > 0 && position !== null ? position : null,

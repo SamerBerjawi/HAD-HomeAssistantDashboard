@@ -8,6 +8,7 @@
  * page points at the token-aware image loader.
  */
 import type { ResolvedEntity } from '@/types';
+import { peekFallbackArtwork } from '../../lib/media/artworkFallback';
 import { DOMAIN_NAME, shortName } from '../../lib/roomPage';
 import type { CameraTileModel, ClimateTileModel, CoverTileModel, FanTileModel, LightTileModel, LockTileModel, MediaTileModel, MotionTileModel, OpeningTileModel, ReadingTileModel, SafetyTileModel, SceneTileModel, SwitchTileModel, TileModel, VacuumTileModel } from '../tileTypes';
 
@@ -216,17 +217,19 @@ export function mediaModel(e: ResolvedEntity, ctx: MapContext): MediaTileModel {
   // HA reports the position as of `media_position_updated_at`; move it on while playing.
   const live = position !== null && playing && updated !== null ? position + Math.max(0, (ctx.now - updated) / 1000) : position;
   const duration = num(a.media_duration);
-  const art = str(a.entity_picture);
+  const isOn = !['off', 'standby', 'unavailable', 'unknown'].includes(e.state);
+  const rawArt = str(a.entity_picture_local) ?? str(a.entity_picture);
+  const artUrl = rawArt ? (ctx.picture ? ctx.picture(rawArt) : rawArt) : isOn ? peekFallbackArtwork(a)?.src ?? null : null;
   return {
     kind: 'media',
     supportedFeatures: num(a.supported_features) ?? undefined,
     ...base(e, ctx),
-    isOn: !['off', 'standby', 'unavailable', 'unknown'].includes(e.state),
+    isOn,
     deviceClass: deviceClass(e) === 'tv' ? 'tv' : 'speaker',
     playing,
     title: str(a.media_title),
     artist: str(a.media_artist) ?? str(a.media_series_title) ?? str(a.app_name),
-    art: art ? cssImage(ctx.picture ? ctx.picture(art) : art) : null,
+    art: cssImage(artUrl),
     volume: num(a.volume_level) !== null ? Math.round(num(a.volume_level)! * 100) : null,
     source: str(a.source) ?? str(a.app_name),
     position: live !== null && duration !== null ? Math.min(live, duration) : live,

@@ -13,6 +13,7 @@ import LightHalo from '../../../src/pro/areas/tiles/light/LightHalo';
 import FanBreeze from '../../../src/pro/areas/tiles/fan/FanBreeze';
 import { AmbientSwitch } from '../../../src/pro/areas/tiles/ambient/AmbientPower';
 import { AmbientScene } from '../../../src/pro/areas/tiles/ambient/AmbientScene';
+import { lookupMediaArtwork, subscribeArtwork } from '../../../src/pro/lib/media/artworkFallback';
 import { applyEntityCustomization, buildAreaTiles } from '../../../src/pro/areas/ha/haRoomTiles';
 import { deviceClass, num, OPENING_CLASSES, toTileModel } from '../../../src/pro/areas/ha/haTileModels';
 import { tileActionCalls, type HaCall } from '../../../src/pro/areas/ha/haTileActions';
@@ -46,6 +47,15 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
   const opening = domain === 'binary_sensor' && selected && OPENING_CLASSES.has(deviceClass(selected) ?? '');
   const history = useOpeningHistory(hass, opening ? entity : undefined);
   const [cameraLive, setCameraLive] = useState(false);
+  const [, setArtTick] = useState(0);
+  useEffect(() => (domain === 'media_player' ? subscribeArtwork(() => setArtTick((t) => t + 1)) : undefined), [domain]);
+  useEffect(() => {
+    if (domain !== 'media_player' || !selected) return;
+    if (['off', 'standby', 'unavailable', 'unknown'].includes(selected.state)) return;
+    const attrs = selected.attributes ?? {};
+    if (attrs.entity_picture_local || attrs.entity_picture) return;
+    void lookupMediaArtwork(attrs);
+  }, [domain, selected]);
   const scope = JSON.stringify([hass.user?.id, selected && (selected.area_id ?? selected.entity_id)]);
   const lastRun = useSyncExternalStore(observeSelection, () => domain === 'scene' ? sceneSelections.get(scope) : undefined);
   const [pending,setPending] = useState<Pending[]>([]);

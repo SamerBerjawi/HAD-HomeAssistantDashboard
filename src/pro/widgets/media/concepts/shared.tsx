@@ -1,12 +1,14 @@
 /** Pieces the Media styles share: the art, its colours, position and transport buttons. */
-import type { CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Button } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { NextIcon, PauseIcon, PlayIcon, PreviousIcon } from '@hugeicons/core-free-icons';
 import { useAlbumArtColor } from '@/hooks/useAlbumArtColor';
 import { useMediaPosition } from '@/hooks/useMediaPosition';
 import { cn } from '@/lib/utils';
+import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
+import { lookupMediaArtwork, peekFallbackArtwork, subscribeArtwork } from '../../../lib/media/artworkFallback';
 import type { ProMediaOverviewModel } from '../../../lib/overviewMedia';
 import { useHaPicture } from '../../shared/useHaPicture';
 import { useInDark } from '../../shared/useInDark';
@@ -18,10 +20,25 @@ export function useMediaView(model: ProMediaOverviewModel, live: boolean) {
   const dark = useInDark<HTMLElement>();
   const player = model.activePlayer;
   const imageUrl = useHaPicture(player?.rawImage, serverUrl);
-  const palette = useAlbumArtColor(imageUrl || null, { title: player?.title, artist: player?.artist, darkMode: dark.isDark });
+  const [artTick, setArtTick] = useState(0);
+  useEffect(() => subscribeArtwork(() => setArtTick((t) => t + 1)), []);
+  const attrs = model.activeEntity?.attributes as Record<string, unknown> | undefined;
+  const entityState = model.activeEntity?.state;
+  useEffect(() => {
+    if (haWebSocketService.isDemo()) return;
+    if (!player || player.rawImage || player.isOff || !attrs) return;
+    if (entityState === 'off' || entityState === 'standby' || entityState === 'unavailable' || entityState === 'unknown') return;
+    void lookupMediaArtwork(attrs);
+  }, [player?.entityId, player?.rawImage, player?.isOff, entityState, attrs]);
+  const fallback = useMemo(
+    () => (!imageUrl && attrs && player && !player.isOff ? peekFallbackArtwork(attrs) : null),
+    [imageUrl, attrs, player?.isOff, artTick]
+  );
+  const resolvedImage = imageUrl || fallback?.src || '';
+  const palette = useAlbumArtColor(resolvedImage || null, { title: player?.title, artist: player?.artist, darkMode: dark.isDark });
   const position = useMediaPosition(model.activeEntity, false, null, live && Boolean(player?.isPlaying));
   const actions = useMediaActions(model);
-  return { player, imageUrl, palette, position, actions, darkRef: dark.ref, isDark: dark.isDark };
+  return { player, imageUrl: resolvedImage, palette, position, actions, darkRef: dark.ref, isDark: dark.isDark };
 }
 
 export type MediaView = ReturnType<typeof useMediaView>;
