@@ -1,4 +1,5 @@
 import { applyPrediction, pendingRollback } from './optimistic';
+import { withLockCode } from '../../../src/pro/lib/actionGuard';
 import { createContext, useCallback, useContext } from 'react';
 import { DEFAULT_USER_CONFIG, type UserDashboardConfig } from '@/types/userConfig';
 import { isSurveillanceCamera } from '@/lib/entityClassifiers';
@@ -81,7 +82,9 @@ export function useServiceCall() {
   return {
     call:async(domain:string,service:string,data:Record<string,unknown>,entityId:string|string[])=>{
       const rollback = pendingRollback(hass, entityId);
-      try { await hass.callService(domain,service,data,{entity_id:entityId}); }
+      const guarded = await withLockCode(domain,service,data ?? {},[entityId].flat(),(id:string)=>hass.states[id]);
+      if (!guarded) { rollback(); return; }
+      try { await hass.callService(domain,service,guarded,{entity_id:entityId}); }
       catch { rollback(); report('Home Assistant could not complete '+domain+'.'+service); }
     },
     setOptimistic:(id:string,state:string|null,attributes?:Record<string, unknown>)=>applyPrediction(hass,id,state,attributes),
@@ -98,7 +101,10 @@ export function openArea(id:string) { openTab('room-'+id); }
 export function useOpenArea() { const {open}=useRuntime(); return (id:string)=>open('room',id); }
 
 /** A view of the current dashboard, the way HA's own navigate() does it: push the path and tell the frontend router. */
+// Set once this dashboard has navigated itself, so a room's "All rooms" can go back instead of leaving HA.
+export let navigatedInDashboard = false;
 export function openTab(view:string){
+  navigatedInDashboard = true;
   history.pushState(null,'','/'+location.pathname.split('/')[1]+'/'+view);
   window.dispatchEvent(new CustomEvent('location-changed',{detail:{replace:false}}));
 }

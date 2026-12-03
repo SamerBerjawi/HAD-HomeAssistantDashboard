@@ -56,10 +56,13 @@ export type Options = {
   hide_views?: unknown; view_order?: unknown; ha_theme?: unknown;
 };
 
-export function generateDashboard(hass: StrategyHass, found: Found = {}, options: Options = {}) {
+/** `dashboard` is the dashboard's url path (`at-home`), for the room subviews' back arrow. */
+export function generateDashboard(hass: StrategyHass, found: Found = {}, options: Options = {}, dashboard?: string) {
   const hidden = new Set(strings(options.hide_views));
   const allAreas = Object.values(hass.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
   const states = usable(hass);
+  // A room's back arrow goes to Rooms, or to the Overview when Rooms is hidden.
+  const back = dashboard ? { back_path: `/${dashboard}/${hidden.has('rooms') ? 'home' : 'rooms'}` } : {};
   const views: View[] = [
       { title: 'Overview', path: 'home', icon: 'mdi:home', type: 'panel', cards: [{ type: 'custom:at-home-overview-page-card', room_navigation: 'subview' }] },
       ...ordered([{ title: 'Rooms', path: 'rooms', icon: 'mdi:floor-plan', uses: () => true }, ...PAGES], (p) => p.path, strings(options.view_order))
@@ -69,7 +72,7 @@ export function generateDashboard(hass: StrategyHass, found: Found = {}, options
           : { title, path, icon, type: 'panel', cards: [{ type: `custom:at-home-${path}-page-card` }] }),
       // Hidden rooms keep their view, so links to them still work.
       ...allAreas.map((area) => ({
-        title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel',
+        title: area.name, path: 'room-' + area.area_id, subview: true, type: 'panel', ...back,
         cards: [{ type: 'custom:at-home-room-page-card', area: area.area_id, room_navigation: 'subview' }],
       })),
   ];
@@ -105,7 +108,7 @@ if (!customElements.get(tag)) {
           .then(([host, nas]) => Object.values(host.hostParts(states)).some(Boolean) || !!nas.readNas(states)).catch(() => false),
         import('../../../src/pro/lib/network/network').then((m) => !!(m.readRouter(states) || m.readAdGuard(states) || m.readSpeedTest(states))).catch(() => false),
       ]);
-      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, system, network }, config ?? {});
+      return generateDashboard(hass, { energy: !!(prefs?.energy_sources?.length || prefs?.device_consumption?.length), health, mobility, system, network }, config ?? {}, location.pathname.split('/')[1] || undefined);
     }
   });
 }

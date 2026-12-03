@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { Modal } from '@heroui/react';
 import { buildRoomsPage } from '../../../src/pro/lib/roomsPage';
-import { useRuntime } from './runtime';
+import { navigatedInDashboard, openTab, useRuntime } from './runtime';
 
 const RoomPage = lazy(() => import('../../../src/pro/pages/room/RoomPage'));
 
@@ -20,7 +20,8 @@ export function RoomPageView({area}: {area:string}) {
   return (
     <div className="min-h-0 overflow-y-auto p-3 sm:p-5" data-page="rooms">
       <Suspense fallback={null}>
-        <RoomPage key={area} areaId={area} rooms={rooms} onBack={() => history.back()} onOpenRoom={id => open('room', id)}/>
+        {/* Opened from a pasted link, going back would leave HA: go to the Rooms view instead. */}
+        <RoomPage key={area} areaId={area} rooms={rooms} onBack={() => (navigatedInDashboard ? history.back() : openTab('rooms'))} onOpenRoom={id => open('room', id)}/>
       </Suspense>
     </div>
   );

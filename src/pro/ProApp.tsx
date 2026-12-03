@@ -1,3 +1,4 @@
+import { ActionPrompt } from './components/ActionPrompt';
 import { lazy, Suspense, useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useUserConfig } from '@/contexts/ConfigContext';
@@ -227,6 +228,7 @@ export default function ProApp() {
           </div>
         )}
       </ProShell>
+      <ActionPrompt className={darkMode ? 'dark' : undefined} />
 
       {overlays.hasOpenedAuth && (
         <Suspense fallback={null}>

@@ -16,6 +16,11 @@ describe('custom:at-home dashboard strategy', () => {
     expect(rooms).toMatchObject({ path: 'rooms', type: 'panel', cards: [{ type: 'custom:at-home-rooms-page-card', room_navigation: 'subview' }] });
     expect(subviews.map((v) => [v.path, v.subview])).toEqual([['room-bed', true], ['room-garden', true], ['room-kitchen', true], ['room-living', true]]);
     expect(subviews[0].cards).toEqual([{ type: 'custom:at-home-room-page-card', area: 'bed', room_navigation: 'subview' }]);
+    expect(subviews[0].back_path).toBeUndefined();
+    const withBack = generateDashboard(hass, {}, {}, 'at-home').views as Record<string, unknown>[];
+    expect(withBack.find((v) => v.path === 'room-bed')?.back_path).toBe('/at-home/rooms');
+    const roomsHidden = generateDashboard(hass, {}, { hide_views: ['rooms'] }, 'at-home').views as Record<string, unknown>[];
+    expect(roomsHidden.find((v) => v.path === 'room-bed')?.back_path).toBe('/at-home/home');
     expect(customElements.get('ll-strategy-dashboard-at-home')).toBeDefined();
     expect((window as unknown as { customStrategies: { type: string }[] }).customStrategies.filter((x) => x.type === 'at-home')).toHaveLength(1);
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createCarModelSelector, type CarSettings } from '@/pro/lib/carModelSelector';
+import { carStates, createCarModelSelector, type CarSettings } from '@/pro/lib/carModelSelector';
 
 const settings: CarSettings = { isDemo: false };
 const soc = (state: string) => ({ entity_id: 'sensor.my_car_battery_level', state, attributes: { unit_of_measurement: '%' } });
@@ -44,4 +44,20 @@ describe('car model selector', () => {
     const first = select({ states, resolvedZones: zones }, settings);
     expect(select({ states, resolvedZones: zones }, { ...settings, targetSocDefault: 90 })).not.toBe(first);
   });
+
+  it('reads only the picked device when the Car card names one', () => {
+    const states = {
+      ...base(),
+      'sensor.phone_battery_level': { entity_id: 'sensor.phone_battery_level', state: '12', attributes: { unit_of_measurement: '%' } }
+    };
+    const rawEntityRegistry = [
+      { entity_id: 'sensor.my_car_battery_level', device_id: 'car' },
+      { entity_id: 'sensor.phone_battery_level', device_id: 'phone' }
+    ];
+    expect(Object.keys(carStates({ states, resolvedZones: [], rawEntityRegistry }, 'car'))).toEqual(['sensor.my_car_battery_level']);
+    expect(carStates({ states, resolvedZones: [], rawEntityRegistry }, undefined)).toBe(states);
+    const onlyPhone = createCarModelSelector()({ states, resolvedZones: [], rawEntityRegistry }, { ...settings, deviceId: 'phone' });
+    expect(JSON.stringify(onlyPhone)).not.toContain('64');
+  });
 });
+

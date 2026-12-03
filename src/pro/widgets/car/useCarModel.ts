@@ -15,7 +15,8 @@ export function useCarModel(): ProCarModel {
     isDemo: haWebSocketService.isDemo(),
     targetSocDefault: car?.targetSocDefault,
     brandLogoUrl: car?.brandLogoUrl,
-    vehicleImageUrl: car?.vehicleImageUrl
+    vehicleImageUrl: car?.vehicleImageUrl,
+    deviceId: car?.deviceId
   };
   const run = select.current;
   return useAutoLayoutStore((s) => run(s, settings));

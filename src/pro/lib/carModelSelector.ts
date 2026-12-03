@@ -14,11 +14,23 @@ export interface CarSettings {
   targetSocDefault?: number;
   brandLogoUrl?: string;
   vehicleImageUrl?: string;
+  /** Only this device's entities count as the car (a picked car, not a name match). */
+  deviceId?: string;
 }
 
 interface CarStoreSlice {
   states: Record<string, unknown>;
   resolvedZones: HAZone[];
+  rawEntityRegistry?: readonly { entity_id: string; device_id?: string | null }[];
+}
+
+/** The states of one device's entities; all states when no device is picked. */
+export function carStates(s: CarStoreSlice, deviceId: string | undefined): Record<string, unknown> {
+  const states = s.states ?? {};
+  if (!deviceId || !s.rawEntityRegistry) return states;
+  const out: Record<string, unknown> = {};
+  for (const r of s.rawEntityRegistry) if (r.device_id === deviceId && r.entity_id in states) out[r.entity_id] = states[r.entity_id];
+  return out;
 }
 
 interface CarCache {
@@ -35,7 +47,7 @@ interface CarCache {
 export function createCarModelSelector(): (s: CarStoreSlice, settings: CarSettings) => ProCarModel {
   let cache: CarCache | null = null;
   return (s, settings) => {
-    const states = s.states ?? {};
+    const states = carStates(s, settings.deviceId);
     const zones = s.resolvedZones ?? [];
     const settingsKey = JSON.stringify(settings);
     const entityCount = Object.keys(states).length;

@@ -15,6 +15,8 @@ import { AmbientSwitch } from '../../../src/pro/areas/tiles/ambient/AmbientPower
 import { AmbientScene } from '../../../src/pro/areas/tiles/ambient/AmbientScene';
 import { lookupMediaArtwork, subscribeArtwork } from '../../../src/pro/lib/media/artworkFallback';
 import { withLinkedInputs } from '../../../src/pro/lib/media/inputLinks';
+import { confirmGarage, withLockCode } from '../../../src/pro/lib/actionGuard';
+import { useCardActions, type CardActions } from './actions';
 import { useMediaPreferences } from '../../../src/pro/hooks/useMediaPreferences';
 import { applyEntityCustomization, buildAreaTiles } from '../../../src/pro/areas/ha/haRoomTiles';
 import { deviceClass, num, OPENING_CLASSES, toTileModel } from '../../../src/pro/areas/ha/haTileModels';
@@ -24,7 +26,7 @@ import type { HAState } from '@/types';
 import type { EntityDisplayRole } from '@/types/userConfig';
 import { useRuntime } from './runtime';
 
-export type EntityOptions = {confirm_action?:boolean; display_role?:EntityDisplayRole};
+export type EntityOptions = {confirm_action?:boolean; display_role?:EntityDisplayRole} & CardActions;
 export function entityDomains(domain:string) {
   if (domain === 'switch') return ['switch','input_boolean'];
   if (domain === 'scene') return ['scene','script','button'];
@@ -43,7 +45,7 @@ function observeSelection(notify:() => void) {
   return () => selectionEvents.removeEventListener('change', notify);
 }
 
-export function EntityCard({entity, domain, title, size, confirm_action, display_role}: EntityOptions & {entity?:string; domain:string; title?:string; size?:string}) {
+export function EntityCard({entity, domain, title, size, confirm_action, display_role, tap_action, hold_action, double_tap_action}: EntityOptions & {entity?:string; domain:string; title?:string; size?:string}) {
   const {store,hass,report} = useRuntime();
   const links = useMediaPreferences();
   const found = entity && store.resolvedEntities[entity];
@@ -66,6 +68,7 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
   const [pending,setPending] = useState<Pending[]>([]);
   const [confirmation,setConfirmation] = useState<TileAction|null>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const actionProps = useCardActions(entity, {tap_action, hold_action, double_tap_action});
   const [measuredSize, setMeasuredSize] = useState<TileSize>();
   useLayoutEffect(() => {
     const element = frame.current;
@@ -120,14 +123,20 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
     if (model.kind === 'camera' && result.local && 'live' in result.local) {
       setCameraLive(Boolean(result.local.live));
     }
-    for (const change of result.calls) {
+    const stateOf = (id:string) => hass.states[id];
+    for (const change of result.calls) void (async () => {
+      const ids = [change.entityId].flat();
+      // A card with confirm_action already asked.
+      if (!confirm_action && !(await confirmGarage(change.domain, change.service, ids, stateOf))) return;
+      const data = await withLockCode(change.domain, change.service, change.data ?? {}, ids, stateOf);
+      if (!data) return;
       const token = ++sequence.current;
       const clear = () => setPending(previous => previous.filter(entry => entry.token !== token));
       setPending(previous => [...previous.filter(entry => entry.base === base), {base,change,token}]);
       const timer = window.setTimeout(() => { timers.current.delete(timer); clear(); }, 5000);
       timers.current.add(timer);
       const started = Date.now();
-      void hass.callService(change.domain,change.service,change.data,{entity_id:change.entityId}).then(() => {
+      void hass.callService(change.domain,change.service,data,{entity_id:change.entityId}).then(() => {
         if (domain === 'scene' && started >= (sceneSelections.get(scope)?.at ?? 0)) {
           sceneSelections.set(scope,{id:change.entityId,at:started});
           selectionEvents.dispatchEvent(new Event('change'));
@@ -138,7 +147,7 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
         clear();
         report('Home Assistant could not complete '+change.domain+'.'+change.service);
       });
-    }
+    })();
   }
   const props = {
     size:measuredSize ?? tileSizes[size ?? '1x1'],
@@ -147,7 +156,7 @@ export function EntityCard({entity, domain, title, size, confirm_action, display
       else send(action);
     },
   };
-  return <div ref={frame} className="h-full min-h-0 w-full">
+  return <div ref={frame} className="h-full min-h-0 w-full" {...actionProps}>
     {model.kind === 'camera' && <CameraWindow e={model} {...props} canFullscreen liveView={model.live ? (
       <ProCameraPlayer camera={selected} live className="pointer-events-none absolute inset-0 size-full overflow-hidden" onStatus={status => {
         if (status === 'error') {

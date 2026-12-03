@@ -2,7 +2,7 @@ import { OPENING_CLASSES } from '../../src/pro/areas/ha/haTileModels';
 import { DEFAULT_ROOMS_PREFS, ROOMS_TOGGLES } from '../../src/pro/pages/rooms/shared';
 
 // Widgets that find their own entities (HA Energy, the car's sensors): nothing to pick.
-const NO_ENTITIES = ['energy', 'car'];
+const NO_ENTITIES = ['energy', 'car', 'attention'];
 export const roomToggles = ROOMS_TOGGLES.filter(option => option.group !== 'page');
 export const roomLabels: Record<string, string> = {
   metric: 'Primary reading', room_options: 'Room appearance and controls',
@@ -58,6 +58,8 @@ export function grid(size?: string) {
 export function widgetEditor(label: string, domains: string[], id = label.toLowerCase(), designs: { id: string; name: string }[] = [], defaultSize: Size = '1x1', allowedSizes?: readonly Size[]) {
   const singleEntity = id.endsWith('-entity');
   const tag = 'at-home-' + id + '-editor';
+  const ACTIONS = ['tap_action', 'hold_action', 'double_tap_action'];
+  const ACTION_LABELS: Record<string, string> = { tap_action: 'Tap behaviour', hold_action: 'Hold behaviour', double_tap_action: 'Double tap behaviour' };
   if (!customElements.get(tag)) {
     customElements.define(tag, class extends HTMLElement {
       private config: EditorConfig = {};
@@ -80,18 +82,22 @@ export function widgetEditor(label: string, domains: string[], id = label.toLowe
           ...(designs.length > 1 ? [{name:'design', selector:{select:{options:designs.map(d=>({value:d.id,label:d.name}))}}}] : []),
           ...((id.endsWith('-page') && id !== 'room-page') || NO_ENTITIES.includes(domains[0]) ? [] : [singleEntity ? {name:'entity', selector:{entity:{filter:[{domain:domains, ...(id === 'opening-entity' ? {device_class:[...OPENING_CLASSES]} : {})}]}}} : id === 'room' || id === 'room-page' ? {name:'area', selector:{area:{}}} : domains[0] === 'area' ? { name: 'areas', selector: { area: { multiple: true } } } : { name: 'entities', selector: { entity: { filter: [{ domain: domains }], multiple: true } } }]),
           ...(id === 'areas' || id === 'room' || id === 'room-page' || id === 'rooms-page' ? [{name:'room_navigation', selector:{select:{mode:'dropdown', options:[{value:'dialog',label:'In a pop-up'},{value:'subview',label:'On the room’s own view'}]}}}] : []),
+          // The car finder matches sensor names; picking the device makes it exact.
+          ...(id === 'car' ? [{name:'device', selector:{device:{}}}] : []),
           {name:'ha_theme', selector:{boolean:{}}},
+          // HA's own action picker, as on its Tile card. Empty: the tile's own behaviour.
+          ...(singleEntity ? [{type:'expandable', name:'', flatten:true, title:'Interactions', schema: ACTIONS.map(name => ({name, selector:{ui_action:{}}}))}] : []),
           ...(id === 'room' ? [
               {name:'metric', selector:{select:{options:[{value:'temperature',label:'Temperature'},{value:'humidity',label:'Humidity'}]}}},
               ...['showReading', 'showStates', 'showCounts', ...roomToggles.map(option => option.key)].map(name => ({name, selector:{boolean:{}}})),
           ] : []),
         ];
-        this.form.computeHelper = field => field.name === 'room_navigation' ? 'The room’s own view is the subview the At Home dashboard makes for every room (path room-<area id>).' : field.name.startsWith(STREAM) ? 'A go2rtc stream name or camera URL for the WebRTC Camera card. Empty: the camera’s own stream.' : '';
-        this.form.computeLabel = field => field.name.startsWith(STREAM) ? String(this.form.hass?.states[field.name.slice(STREAM.length)]?.attributes.friendly_name ?? field.name.slice(STREAM.length)) : field.name === 'room_navigation' ? 'Open rooms' : roomLabels[field.name] ?? (field.name === 'ha_theme' ? 'Use my Home Assistant theme colour' : field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title');
+        this.form.computeHelper = field => field.name === 'device' ? 'Empty: HAD finds the car by its sensor names. Pick the car’s device if it finds the wrong one.' : field.name === 'room_navigation' ? 'The room’s own view is the subview the At Home dashboard makes for every room (path room-<area id>).' : field.name.startsWith(STREAM) ? 'A go2rtc stream name or camera URL for the WebRTC Camera card. Empty: the camera’s own stream.' : '';
+        this.form.computeLabel = field => field.name.startsWith(STREAM) ? String(this.form.hass?.states[field.name.slice(STREAM.length)]?.attributes.friendly_name ?? field.name.slice(STREAM.length)) : field.name === 'room_navigation' ? 'Open rooms' : roomLabels[field.name] ?? (field.name === 'ha_theme' ? 'Use my Home Assistant theme colour' : field.name === 'device' ? 'Car (optional)' : ACTION_LABELS[field.name] ?? ( field.name === 'display_role' ? 'Display as' : field.name === 'confirm_action' ? (id === 'cover-entity' ? 'Confirm cover commands' : 'Confirm power and run actions') : field.name === 'entity' ? 'Entity' : field.name === 'area' ? 'Room' : field.name === 'design' ? 'Design' : field.name === 'areas' ? 'Rooms (optional)' : field.name === 'entities' ? label + ' entities (optional)' : 'Title'));
         this.form.addEventListener('value-changed', event => {
           const value = (event as CustomEvent).detail.value;
-          const { title, entity, confirm_action, display_role, entities, area, areas, design, ha_theme, room_navigation } = value;
-          this.save({ ...this.config, title, ha_theme: ha_theme || undefined, ...(this.cameras.length ? {webrtc: streams(this.config.webrtc, this.cameras, value)} : {}), ...(this.base.some(f => (f as {name?: string}).name === 'room_navigation') ? {room_navigation: room_navigation === 'subview' ? 'subview' : undefined} : {}), ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
+          const { title, entity, confirm_action, display_role, entities, area, areas, design, ha_theme, room_navigation, device } = value;
+          this.save({ ...this.config, title, ha_theme: ha_theme || undefined, ...(id === 'car' ? {device: device || undefined} : {}), ...(this.cameras.length ? {webrtc: streams(this.config.webrtc, this.cameras, value)} : {}), ...(this.base.some(f => (f as {name?: string}).name === 'room_navigation') ? {room_navigation: room_navigation === 'subview' ? 'subview' : undefined} : {}), ...(designs.length > 1 ? {design} : {}), ...(singleEntity ? {entity, confirm_action, ...Object.fromEntries(ACTIONS.map(name => [name, value[name] || undefined])), ...(id === 'switch-entity' ? {display_role} : {})} : id === 'room' ? { area, room_options: Object.fromEntries(Object.keys(roomDefaults).map(key => [key, (event as CustomEvent).detail.value[key]])) } : id === 'room-page' ? { area } : id.endsWith('-page') || NO_ENTITIES.includes(domains[0]) ? {} : domains[0] === 'area' ? { areas } : { entities }) });
         });
         const sizes = document.createElement('fieldset');
         const legend = document.createElement('legend');
