@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
 import GridLayout, { useContainerWidth, type Layout, type LayoutItem } from 'react-grid-layout';
-import { gridBounds, minMaxSize, type LayoutConstraint } from 'react-grid-layout/core';
+import { createScaledStrategy, gridBounds, minMaxSize, type LayoutConstraint } from 'react-grid-layout/core';
 import { GridBackground } from 'react-grid-layout/extras';
 import 'react-grid-layout/css/styles.css';
 import { useUserConfig } from '@/contexts/ConfigContext';
@@ -55,6 +55,9 @@ function EditGrid({ placements, cols, allowedSizes, onChange, renderCard }: Sect
   const { setDragActive } = useUserConfig();
   const finePointer = useMediaQuery('(pointer: fine)');
   const { width, containerRef, mounted } = useContainerWidth({ measureBeforeMount: true });
+  // At Home Cards zooms whole pages (CSS zoom) in wide HA panels; drags must move by the same scale.
+  const zoom = (mounted && containerRef.current?.currentCSSZoom) || 1;
+  const positionStrategy = useMemo(() => (zoom !== 1 ? createScaledStrategy(zoom) : undefined), [zoom]);
   // The card in hand and where every card was before the drag, read by the compactor.
   const active = useRef<string | null>(null);
   const base = useRef(new Map<string, { x: number; y: number }>());
@@ -136,6 +139,7 @@ function EditGrid({ placements, cols, allowedSizes, onChange, renderCard }: Sect
             layout={layout}
             gridConfig={{ cols, rowHeight: ROW_PX, margin: [GAP_PX, GAP_PX], containerPadding: [0, 0] }}
             dragConfig={{ enabled: true, handle: '.pro-drag-handle', threshold: 4 }}
+            positionStrategy={positionStrategy}
             resizeConfig={{
               enabled: finePointer,
               handles: ['se'],

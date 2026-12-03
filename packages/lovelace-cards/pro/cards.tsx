@@ -76,9 +76,15 @@ const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 const pages={overview:lazy(()=>import('../../../src/pro/pages/ProOverview')),rooms:lazy(()=>import('../../../src/pro/pages/ProRooms')),energy:lazy(()=>import('../../../src/pro/pages/ProEnergy')),security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),mobility:lazy(()=>import('../../../src/pro/pages/ProMobility')),health:lazy(()=>import('../../../src/pro/pages/ProHealth')),system:lazy(()=>import('../../../src/pro/pages/ProSystem')),network:lazy(()=>import('../../../src/pro/pages/ProNetwork')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
 type Page='room'|keyof typeof pages;
 const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
+// HAD's desktop pages are 6 columns of about 200 px (148 px rows). HA's panel is often wider, which spreads
+// the same type over bigger cards; zoom the page so it keeps HAD's proportions. Capped so huge screens stay sane.
+const HAD_PAGE_WIDTH=1260;
+export const pageZoom=(width:number)=>Math.min(1.4,Math.max(1,width/HAD_PAGE_WIDTH));
 function PageView({page}:{page:keyof typeof pages}){
   const Page=pages[page];
-  return <div className="min-h-0 overflow-y-auto p-3 sm:p-5"><Suspense fallback={null}><Page/></Suspense></div>;
+  const box=useBoxSize<HTMLDivElement>({width:0,height:0});
+  const zoom=pageZoom(box.width);
+  return <div ref={box.ref} className="min-h-0 overflow-y-auto p-3 sm:p-5"><div style={zoom>1 ? {zoom} : undefined}><Suspense fallback={null}><Page/></Suspense></div></div>;
 }
 const EnergyDataBridge=lazy(()=>import('../../../src/pro/widgets/energy/EnergyDataBridge').then(m=>({default:m.EnergyDataBridge})));
 // One energy fetch for the whole dashboard: the first energy card on screen runs it, for all of them (they share energyStore).
@@ -104,9 +110,9 @@ function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;pag
     <div ref={box.ref} className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : tile ? <WidgetTile widget={widget} model={model} width={box.width} height={box.height} onOpen={open}/> : Body && <Suspense fallback={null}><Body model={model} size={widgetSize} onOpenDetails={open}/></Suspense>}</div>
     {show && Sheet && <Suspense fallback={null}><Sheet model={model} key={item} itemId={item} onClose={close}/></Suspense>}</>;
 }
-function useForecast(hass:Hass,domain:string,selection?:string[]){
+function useForecast(hass:Hass,wanted:boolean,selection?:string[]){
   const [extra,setExtra]=useState<Record<string,Record<string,unknown>>>({});
-  const ids=domain==='weather'?Object.keys(hass.states).filter(id=>id.startsWith('weather.') && (!selection?.length||selection.includes(id))):[];
+  const ids=wanted?Object.keys(hass.states).filter(id=>id.startsWith('weather.') && (!selection?.length||selection.includes(id))):[];
   const key=JSON.stringify(ids.map(id=>[id,hass.states[id].attributes.supported_features]));
   useEffect(()=>{
     let active=true;const stops:(()=>void)[]=[];
@@ -126,7 +132,9 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
   const [station,setStation]=useState<string|null>(null);
   const [prefs,updateConfig]=useCardSettings(hass);
   const [error,report]=useState('');
-  const forecasts=useForecast(hass,domain,config.entities);
+  // Page cards (Overview) hold a weather widget too, so they need the forecast as much as the Weather card does.
+  const wantsForecast=domain==='weather' || !!page;
+  const forecasts=useForecast(hass,wantsForecast,domain==='weather' ? config.entities : undefined);
   const store=useMemo(()=>{
     const graph=dashboardGraph({...hass,states:predictedStates});
     const domainGroups={...graph.domainGroups};
@@ -138,12 +146,12 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
       domainGroups[domain]=config.entities.flatMap(id=>graph.resolvedEntities[id]?[graph.resolvedEntities[id]]:[]);
       if(domain==='person') domainGroups.device_tracker=[];
     }
-    if(domain==='weather'){
+    if(wantsForecast){
       domainGroups.weather=(domainGroups.weather ?? []).map(e=>forecasts[e.entity_id]
         ? {...e,attributes:{...e.attributes,...forecasts[e.entity_id]}} : e);
     }
     return {...graph,domainGroups,resolvedAreas,rawStates:predictedStates,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,isLiveMode:true,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
-  },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain]);
+  },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain,wantsForecast]);
   const runtimeConfig = domain==='camera' && config.entities?.length ? {...prefs, preferences:{...prefs.preferences, selectedCameras:undefined}} : prefs;
   return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:runtimeConfig,report,sheet:page && sheet && !sheet.room ? sheet : undefined,closeSheet:()=>setSheet(null),open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openTab('room-'+id) : setSheet(previous=>({name,id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
     {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room && !page}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
