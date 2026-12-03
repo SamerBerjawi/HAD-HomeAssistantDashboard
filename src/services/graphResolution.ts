@@ -715,11 +715,13 @@ export function resolveHAGraph(
 
   // 5. Build Resolved Zones
   const resolvedZones: HAZone[] = [];
+  // Collect people once instead of rescanning every state per zone
+  const persons = Object.values(states).filter(p => p.entity_id.startsWith('person.'));
   for (const [eid, st] of Object.entries(states)) {
     if (eid.startsWith('zone.')) {
       const zoneName = st.attributes.friendly_name || eid.replace('zone.', '');
-      const personsInZone = Object.values(states)
-        .filter(p => p.entity_id.startsWith('person.') && p.state.toLowerCase() === zoneName.toLowerCase())
+      const personsInZone = persons
+        .filter(p => p.state.toLowerCase() === zoneName.toLowerCase())
         .map(p => p.attributes.friendly_name || p.entity_id);
 
       resolvedZones.push({

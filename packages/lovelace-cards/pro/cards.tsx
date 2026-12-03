@@ -16,6 +16,7 @@ import {Runtime,openTab,type Hass} from './runtime';
 import {setConnection} from './request';
 import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
 import {dashboardGraph} from './graph';
+import {createStateBatcher} from '@/store/autoLayout/stateBatcher';
 import {resolveDesign, type WidgetDefinition} from '../../../src/pro/widgets/types';
 import {widgetEditor,grid,SIZES,type Size} from '../widget-editor';
 import styles from '../cards.css?inline';
@@ -183,6 +184,8 @@ for(const [id,label,domain,definition] of entries){
     private readonly portal=document.createElement('div');
     private config?:Config;
     private api?:Hass;
+    // HA hands every card a new hass on every state change in the house: render at most every 250 ms (first one at once), like HAD's store.
+    private readonly hassUpdates=createStateBatcher<Hass>(()=>this.render(),250);
     constructor(){super();const shadow=this.attachShadow({mode:'open'});shadow.adoptedStyleSheets=[sheet];shadow.append(this.mount);
       const overlays=this.layer.attachShadow({mode:'open'});overlays.adoptedStyleSheets=[sheet];overlays.append(this.portal);
       this.layer.style.cssText='position:fixed;inset:0;height:0;z-index:10000;pointer-events:none';
@@ -218,9 +221,9 @@ for(const [id,label,domain,definition] of entries){
       this.config=legacyTallCamera ? {...config,size:defaultSize} : config;
       this.render();
     }
-    set hass(value:Hass){this.api=value;setConnection(value);this.render();}
+    set hass(value:Hass){this.api=value;setConnection(value);this.hassUpdates.push('hass',value);}
     connectedCallback(){this.root=createRoot(this.mount);document.body.append(this.layer);this.render();}
-    disconnectedCallback(){this.root?.unmount();this.root=undefined;this.layer.remove();}
+    disconnectedCallback(){this.hassUpdates.clear();this.root?.unmount();this.root=undefined;this.layer.remove();}
     private render(){if(!this.api||!this.config||!this.root)return;
       const dark=this.api.themes?.darkMode??matchMedia('(prefers-color-scheme: dark)').matches;
       this.mount.className=(dark?'dark ':'')+'pro ahc-mount flex flex-col';
