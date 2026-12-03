@@ -10,10 +10,12 @@ import { PlusSignIcon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons'
 import { cn } from '@/lib/utils';
 import { AddWidgetsSheetNext } from '../components/overviewNext/AddWidgetsSheetNext';
 import { EditToolbar } from '../components/overviewNext/EditToolbar';
-import { OverviewOptionsSheet } from '../components/overviewNext/OverviewOptionsSheet';
 import { OverviewShell } from '../components/overviewNext/OverviewShell';
 import { WidgetSheetHost } from '../components/overviewNext/WidgetSheetHost';
 import { ProEditBar } from '../components/ProEditBar';
+import { openCustomize } from '../components/customize/hubStore';
+import { HubPortal } from '../components/customize/HubPortal';
+import { OverviewHubPanel } from '../components/customize/OverviewHubPanel';
 import { useDeviceType } from '../hooks/useDeviceType';
 import { useLayoutScope } from '../hooks/useLayoutScope';
 import { useOverviewLayout } from '../hooks/useOverviewLayout';
@@ -44,7 +46,6 @@ export default function ProOverview() {
   const setEditingPage = useProEditChrome((s) => s.setEditingPage);
   const cols = DEVICE_COLUMNS[device];
   const [isAddOpen, setAddOpen] = useState(false);
-  const [isOptionsOpen, setOptionsOpen] = useState(false);
   const [renameSectionId, setRenameSectionId] = useState<AnyOverviewSectionId | null>(null);
   const hiddenCount = useMemo(() => api.layout.hidden.filter((id) => WIDGETS.some((w) => w.id === id)).length, [api.layout.hidden]);
   const pinnedIds = useMemo(() => allPinnedCardIds(api.layout), [api.layout]);
@@ -83,7 +84,7 @@ export default function ProOverview() {
       isEditing={api.isEditing}
       isDirty={api.isDirty}
       hiddenCount={hiddenCount}
-      onBegin={api.begin}
+      onBegin={() => openCustomize('here')}
       onAddWidgets={() => setAddOpen(true)}
       onReset={api.resetToDefault}
       onCancel={api.cancel}
@@ -101,7 +102,7 @@ export default function ProOverview() {
           onAddWidgets={() => setAddOpen(true)}
           onRenameSection={(sec) => {
             setRenameSectionId(sec);
-            setOptionsOpen(true);
+            openCustomize('here');
           }}
           toolbar={api.isEditing ? null : toolbar}
         />
@@ -147,9 +148,9 @@ export default function ProOverview() {
           }}
           extraActions={
             <>
-              <Button size="sm" variant="ghost" onPress={() => setOptionsOpen(true)} className="h-7 gap-1 text-xs">
+              <Button size="sm" variant="ghost" onPress={() => openCustomize('here')} className="h-7 gap-1 text-xs">
                 <HugeiconsIcon icon={SlidersHorizontalIcon} size={13} />
-                Sections &amp; header
+                Sections, widgets &amp; header
               </Button>
               {hiddenCount > 0 ? (
                 <Button size="sm" variant="ghost" onPress={api.applyHiddenToAllDevices} className="h-7 text-xs">
@@ -170,16 +171,9 @@ export default function ProOverview() {
         onAdd={(w) => api.update((l) => showWidget(l, w, cols))}
         onPinCard={(cardId, secId) => api.update((l) => pinCardToSection(l, cardId, secId, cols))}
       />
-      <OverviewOptionsSheet
-        isOpen={isOptionsOpen}
-        onOpenChange={setOptionsOpen}
-        layout={api.layout}
-        device={device}
-        widgets={WIDGET_LAYOUT_INFO}
-        renameTargetId={renameSectionId}
-        onClearRenameTarget={() => setRenameSectionId(null)}
-        onUpdateLayout={api.update}
-      />
+      <HubPortal>
+        <OverviewHubPanel api={api} device={device} renameTargetId={renameSectionId} onClearRenameTarget={() => setRenameSectionId(null)} />
+      </HubPortal>
       <WidgetSheetHost />
       <EnergyDataMount layout={api.layout} />
     </div>

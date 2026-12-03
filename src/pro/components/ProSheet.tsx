@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Drawer, Modal } from '@heroui/react';
 import { HugeiconsIcon, type IconSvgElement } from '@hugeicons/react';
 import { cn } from '@/lib/utils';
@@ -15,9 +16,24 @@ interface ProSheetProps {
   children: React.ReactNode;
 }
 
+/** Inside the Customize hub (HubPortal, CustomizeHub) a sheet is a plain section of the hub, not an overlay. */
+export const SheetEmbedded = createContext(false);
+
 /** HeroUI Drawer from the bottom on phones, HeroUI Modal from 768 px up (DESIGN.md 7.5, PIN). */
 export function ProSheet({ isOpen, onOpenChange, title, subtitle, icon, page, size = 'sm', children }: ProSheetProps) {
   const desktop = useMediaQuery('(min-width: 768px)');
+  const embedded = useContext(SheetEmbedded);
+  if (embedded) {
+    return isOpen ? (
+      <section aria-label={title} className="flex flex-col gap-3">
+        <h3 className="inline-flex items-center gap-2 text-sm font-semibold">
+          <HugeiconsIcon icon={icon} size={16} className="text-muted" />
+          {title}
+        </h3>
+        {children}
+      </section>
+    ) : null;
+  }
   const heading = (
     <span className="inline-flex items-center gap-2.5 text-lg font-semibold">
       <span className="pro-soft grid size-8 shrink-0 place-items-center rounded-xl">

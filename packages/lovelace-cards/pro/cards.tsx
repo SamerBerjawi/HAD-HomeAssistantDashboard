@@ -5,17 +5,22 @@ import {useCardSettings} from './settings';
 import {EntityCard, entityDomains, type EntityOptions} from './entity';
 import roomStyles from './room.css?inline';
 import {RoomCard} from './room';
+import {validateActions} from './actions';
+import {stubConfig} from './stub';
+import {ActionPrompt} from '../../../src/pro/components/ActionPrompt';
+import {useFirstMounted} from '../../../src/pro/hooks/useFirstMounted';
 import {tileShape, WidgetTile} from './tile';
 import {useBoxSize} from '../../../src/pro/widgets/shared/useBoxSize';
 import {HostDarkMode} from '../../../src/pro/components/overview/HostDarkMode';
 import {enableShadowDOM} from 'react-stately/private/flags/flags';
-import React,{Suspense,lazy,useState,useMemo,useEffect} from 'react';
+import React,{Suspense,lazy,useState,useMemo,useEffect,useId} from 'react';
+import {claimHubHost,HubScope,takeHubHost,useHub} from '../../../src/pro/components/customize/hubStore';
 import {createRoot,type Root} from 'react-dom/client';
 import {UNSAFE_PortalProvider} from 'react-aria';
 import {Runtime,openTab,type Hass} from './runtime';
 import {setConnection} from './request';
 import {forecastSubscriptionsFor} from '@/services/haWeatherForecast';
-import {dashboardGraph} from './graph';
+import {dashboardGraph,withHidden} from './graph';
 import {createStateBatcher} from '@/store/autoLayout/stateBatcher';
 import {resolveDesign, type WidgetDefinition} from '../../../src/pro/widgets/types';
 import {widgetEditor,grid,SIZES,type Size} from '../widget-editor';
@@ -40,6 +45,12 @@ import {locksWidget} from '../../../src/pro/widgets/locks';
 import {motionWidget} from '../../../src/pro/widgets/motion';
 import {safetyWidget} from '../../../src/pro/widgets/safety';
 import {energyWidgets} from '../../../src/pro/widgets/energy/widgets';
+import {sensorListWidget} from '../../../src/pro/widgets/sensorList';
+import {controlListWidget} from '../../../src/pro/widgets/controlList';
+import {CONTROL_DOMAINS} from '../../../src/pro/widgets/controlList/model';
+import {calendarWidget} from '../../../src/pro/widgets/calendar';
+import {todoWidget} from '../../../src/pro/widgets/todo';
+import {attentionWidget} from '../../../src/pro/widgets/attention';
 
 
 enableShadowDOM();
@@ -69,13 +80,28 @@ const entries=[
   ['motion','Motion','binary_sensor',motionWidget],['safety','Safety','binary_sensor',safetyWidget],
   ['energy-now','Energy now','energy',energyNowWidget],['energy-today','Energy today','energy',energyTodayWidget],['energy-flow','Energy flow','energy',energyFlowWidget],
   ['energy-page','Energy page','energy',energyNowWidget],
+  ['sensors','Sensors','sensor',sensorListWidget],['controls','Controls','control',controlListWidget],
+  ['calendar','Calendar','calendar',calendarWidget],['todo','To-do','todo',todoWidget],['attention','Attention','attention',attentionWidget],
 ] as const;
-type Config=EntityOptions & {grid_options?:{rows?:number|string;columns?:number|string};ha_theme?:boolean;room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
+// Widget cards whose entities span several HA domains (the store keeps the pick under the card's own key).
+const domainsOf=(domain:string):string[]=>domain==='control' ? [...CONTROL_DOMAINS] : domain==='person' ? ['person','device_tracker'] : [domain];
+type Config=EntityOptions & {device?:string;grid_options?:{rows?:number|string;columns?:number|string};ha_theme?:boolean;room_navigation?:'dialog'|'subview';entity?:string;room_options?:Record<string, unknown>;area?:string;webrtc?:Record<string, Record<string, unknown>>;title?:string;size?:string;design?:string;entities?:string[];areas?:string[]};
 const sizes={'1x1':'s','2x1':'w','1x2':'t','2x2':'l'} as const;
 const presets = {s:'1x1',w:'2x1',t:'1x2',l:'2x2'} as const;
 // Whole HAD pages for the strategy's panel views; `-page` cards hold one each.
 const pages={overview:lazy(()=>import('../../../src/pro/pages/ProOverview')),rooms:lazy(()=>import('../../../src/pro/pages/ProRooms')),energy:lazy(()=>import('../../../src/pro/pages/ProEnergy')),security:lazy(()=>import('../../../src/pro/pages/ProSecurity')),media:lazy(()=>import('../../../src/pro/pages/ProMedia')),mobility:lazy(()=>import('../../../src/pro/pages/ProMobility')),health:lazy(()=>import('../../../src/pro/pages/ProHealth')),system:lazy(()=>import('../../../src/pro/pages/ProSystem')),network:lazy(()=>import('../../../src/pro/pages/ProNetwork')),vacuums:lazy(()=>import('../../../src/pro/pages/ProVacuums'))};
 type Page='room'|keyof typeof pages;
+// The Customize hub (docs/pro-ui/CUSTOMIZE.md) loads on first open; one card on the view draws it.
+const CustomizeHub=lazy(()=>import('../../../src/pro/components/customize/CustomizeHub').then(m=>({default:m.CustomizeHub})));
+function HubHost({id,page}:{id:string;page:string}){
+  useEffect(()=>claimHubHost(id),[id]);
+  const mine=useHub(s=>s.host===id);
+  const open=useHub(s=>s.open);
+  const [loaded,setLoaded]=useState(false);
+  if(mine && open && !loaded)setLoaded(true);
+  const accent=page==='room' ? 'rooms' : page;
+  return mine && loaded ? <Suspense fallback={null}><CustomizeHub page={accent} pageLabel={page==='room' ? 'This room' : page[0].toUpperCase()+page.slice(1)}/></Suspense> : null;
+}
 const pageOf=(id:string)=>id.endsWith('-page') ? id.slice(0,-5) as Page : undefined;
 // HAD's desktop pages are 6 columns of about 200 px (148 px rows). HA's panel is often wider, which spreads
 // the same type over bigger cards; zoom the page so it keeps HAD's proportions. Capped so huge screens stay sane.
@@ -89,13 +115,9 @@ function PageView({page}:{page:keyof typeof pages}){
 }
 const EnergyDataBridge=lazy(()=>import('../../../src/pro/widgets/energy/EnergyDataBridge').then(m=>({default:m.EnergyDataBridge})));
 // One energy fetch for the whole dashboard: the first energy card on screen runs it, for all of them (they share energyStore).
-// shortcut: if that card is removed while others stay, they stop updating until the view reloads; fine for views, upgrade if edit mode shows it.
-let energyOwner:symbol|null=null;
+// When that card goes, the next one takes over.
 function EnergyData(){
-  const [me]=useState(()=>Symbol());
-  const [owner,setOwner]=useState(false);
-  useEffect(()=>{if(!energyOwner){energyOwner=me;setOwner(true);}return ()=>{if(energyOwner===me)energyOwner=null;};},[me]);
-  return owner ? <Suspense fallback={null}><EnergyDataBridge/></Suspense> : null;
+  return useFirstMounted('energy-data') ? <Suspense fallback={null}><EnergyDataBridge/></Suspense> : null;
 }
 function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;page?:Page;widget:WidgetDefinition<unknown>;config:Config;open:()=>void;close:()=>void;item?:string;show:boolean}){
   const model=widget.useModel();
@@ -137,7 +159,7 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
   const wantsForecast=domain==='weather' || !!page;
   const forecasts=useForecast(hass,wantsForecast,domain==='weather' ? config.entities : undefined);
   const store=useMemo(()=>{
-    const graph=dashboardGraph({...hass,states:predictedStates});
+    const graph=dashboardGraph({...hass,states:predictedStates,entities:withHidden(hass.entities,prefs.entities?.hiddenEntityIds)});
     const domainGroups={...graph.domainGroups};
     let resolvedAreas=graph.resolvedAreas;
     if(domain==='area' && config.areas?.length && !sheet?.room){
@@ -152,13 +174,19 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
         ? {...e,attributes:{...e.attributes,...forecasts[e.entity_id]}} : e);
     }
     return {...graph,domainGroups,resolvedAreas,rawStates:predictedStates,rawEntityRegistry:graph.entityRegistry,rawDevices:graph.devices,connectionStatus:'connected' as const,isLoading:false,isLiveMode:true,serverUrl:location.origin,selectedWeatherEntityId:station,setSelectedWeatherEntityId:setStation};
-  },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,config,station,forecasts,domain,wantsForecast]);
-  const runtimeConfig = domain==='camera' && config.entities?.length ? {...prefs, preferences:{...prefs.preferences, selectedCameras:undefined}} : prefs;
-  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:runtimeConfig,report,sheet:page && sheet && !sheet.room ? sheet : undefined,closeSheet:()=>setSheet(null),open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openTab('room-'+id) : setSheet(previous=>({name,id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><UNSAFE_PortalProvider getContainer={()=>portal}>
-    {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room && !page}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
+  },[predictedStates,sheet?.room,hass.devices,hass.floors,hass.areas,hass.entities,prefs.entities?.hiddenEntityIds,config,station,forecasts,domain,wantsForecast]);
+  const runtimeConfig = domain==='camera' && config.entities?.length ? {...prefs, preferences:{...prefs.preferences, selectedCameras:undefined}}
+    : domain==='car' && config.device ? {...prefs, mobility:{...prefs.mobility, car:{...prefs.mobility?.car, deviceId:config.device}}} : prefs;
+  const hubId=useId();
+  const hubCard=!!page || !!(sheet?.room && sheet.id);
+  const takeHub=hubCard ? ()=>takeHubHost(hubId) : undefined;
+  return <Runtime.Provider value={{hass,store,cameraStreams:config.webrtc,config:runtimeConfig,report,sheet:page && sheet && !sheet.room ? sheet : undefined,closeSheet:()=>setSheet(null),open:(name,id)=>name==='room' && id && config.room_navigation==='subview' ? openTab('room-'+id) : setSheet(previous=>({name,id,room:name==='room',back:name==='room' ? (previous?.room ? previous.back : previous ?? undefined) : undefined})),updateConfig}}><HubScope.Provider value={hubCard ? hubId : null}><UNSAFE_PortalProvider getContainer={()=>portal}><div style={{display:'contents'}} onPointerDownCapture={takeHub} onKeyDownCapture={takeHub}>
+    {widget ? <Widget room={room} page={page} widget={widget} config={config} open={()=>setSheet({})} close={()=>setSheet(null)} item={sheet?.id} show={!!sheet && !sheet.room && !page}/> : <EntityCard key={config.entity} confirm_action={config.confirm_action} display_role={config.display_role} tap_action={config.tap_action} hold_action={config.hold_action} double_tap_action={config.double_tap_action} domain={domain} entity={config.entity} title={config.title} size={config.size}/>}
     {sheet?.room && sheet.id && <RoomPageDialog area={sheet.id} onClose={closeRoom}/>}
+    {hubCard && <HubHost id={hubId} page={sheet?.room ? 'room' : page!}/>}
+    <ActionPrompt/>
     {error && <button role="alert" onClick={()=>report('')}>{error}</button>}
-  </UNSAFE_PortalProvider></Runtime.Provider>;
+  </div></UNSAFE_PortalProvider></HubScope.Provider></Runtime.Provider>;
 }
 const font=new FontFace('Plus Jakarta Sans Variable','url('+fontUrl+')',{weight:'200 800'});
 document.fonts.add(font);
@@ -204,7 +232,9 @@ for(const [id,label,domain,definition] of entries){
     }
     // The sizes this card can take, for the At Home dashboard editor's Card sizes.
     static sizes=allowedSizes ?? SIZES;
-    static getConfigElement(){return widgetEditor(label,!definition ? entityDomains(domain) : domain==='person'?['person','device_tracker']:[domain],id,[...definition?.designs??[]],defaultSize,allowedSizes);}
+    // What HA's card picker starts with: a real entity or room, so the preview isn't empty.
+    static getStubConfig(hass:Hass){return stubConfig(hass,id,!definition ? entityDomains(domain) : []);}
+    static getConfigElement(){return widgetEditor(label,!definition ? entityDomains(domain) : domainsOf(domain),id,[...definition?.designs??[]],defaultSize,allowedSizes);}
     getGridOptions(){if(page)return {columns:'full' as const};return grid(this.config?.size ?? defaultSize);}
     getCardSize(){if(this.config?.size==='2x0.5')return 2;return (this.config?.size ?? defaultSize).endsWith('2')?7:3;}
     setConfig(config:Config){
@@ -212,11 +242,13 @@ for(const [id,label,domain,definition] of entries){
       if(config.room_navigation!=null && !['dialog','subview'].includes(config.room_navigation))throw Error('room_navigation must be dialog or subview');
       if (!definition && config.entity != null && (typeof config.entity !== 'string' || !entityDomains(domain).includes(config.entity.split('.')[0]))) throw Error('Select a '+domain+' entity');
       if(config.title != null && typeof config.title!=='string')throw Error('Title must be text');
+      if(config.device != null && typeof config.device!=='string')throw Error('device must be a device id');
+      if(!definition)validateActions(config);
       if(config.ha_theme != null && typeof config.ha_theme!=='boolean')throw Error('ha_theme must be true or false');
       for(const field of ['entities','areas'] as const){
         if(config[field]!=null && (!Array.isArray(config[field])||config[field].some(id=>typeof id!=='string')))throw Error('Invalid '+field);
       }
-      if(config.entities?.some(id=>!(id.startsWith(domain+'.') || (domain==='person' && id.startsWith('device_tracker.')))))throw Error('Choose entities supported by this widget');
+      if(config.entities?.some(id=>!domainsOf(domain).includes(id.split('.')[0])))throw Error('Choose entities supported by this widget');
       if(config.size && !((id==='room' || !definition) && config.size==='2x0.5') && !Object.hasOwn(sizes,config.size))throw Error('Unknown tile size');
       const legacyTallCamera = id==='cameras' && config.size==='1x2';
       this.config=legacyTallCamera ? {...config,size:defaultSize} : config;

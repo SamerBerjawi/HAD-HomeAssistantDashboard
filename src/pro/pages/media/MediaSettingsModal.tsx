@@ -1,12 +1,13 @@
 /**
- * Media settings (Media page): a YouTube Data API key for YouTube thumbnails on players that send no
+ * Media settings (Media page, shown in the Customize hub): a YouTube Data API key for YouTube thumbnails on players that send no
  * video link (Apple TV), and TV inputs linked to the player behind them (LG on HDMI 2 = Apple TV).
  * Saved in `preferences` (HAD's config, AHC's per-HA-user data).
  */
 import { useState } from 'react';
-import { Button, Description, InputGroup, Label, ListBox, Modal, Select, TextField } from '@heroui/react';
+import { Button, Description, InputGroup, Label, ListBox, Select, TextField } from '@heroui/react';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { Delete02Icon, Key01Icon } from '@hugeicons/core-free-icons';
+import { Delete02Icon, Key01Icon, Settings01Icon } from '@hugeicons/core-free-icons';
+import { ProSheet } from '../../components/ProSheet';
 import { useUserConfig } from '@/contexts/ConfigContext';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
 import type { ResolvedEntity } from '@/types';
@@ -84,14 +85,8 @@ export function MediaSettingsModal({ isOpen, onOpenChange }: { isOpen: boolean; 
   const [key, setKey] = useState(saved);
   const tvs = players.filter(isTv);
   return (
-    <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Modal.Container size="md">
-        <Modal.Dialog aria-label="Media settings" className="pro">
-          <Modal.CloseTrigger />
-          <Modal.Header>
-            <Modal.Heading>Media settings</Modal.Heading>
-          </Modal.Header>
-          <Modal.Body className="flex max-h-[70vh] flex-col gap-6 overflow-y-auto py-2">
+    <ProSheet isOpen={isOpen} onOpenChange={onOpenChange} title="Media settings" icon={Settings01Icon} page="media" size="md">
+          <div className="flex flex-col gap-6">
             <TextField name="youtubeApiKey" value={key} onChange={setKey} onBlur={() => key.trim() !== saved && void updateConfig({ preferences: { youtubeApiKey: key.trim() || null } })}>
               <Label>YouTube API key</Label>
               <InputGroup fullWidth variant="secondary">
@@ -111,9 +106,7 @@ export function MediaSettingsModal({ isOpen, onOpenChange }: { isOpen: boolean; 
               </div>
               {tvs.length === 0 ? <p className="text-sm text-muted">No TVs with inputs found.</p> : tvs.map((tv) => <TvLinks key={tv.entity_id} tv={tv} players={players} byId={byId} />)}
             </div>
-          </Modal.Body>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+          </div>
+    </ProSheet>
   );
 }

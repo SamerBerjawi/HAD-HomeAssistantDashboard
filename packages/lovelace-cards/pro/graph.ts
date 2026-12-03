@@ -48,3 +48,16 @@ export function dashboardGraph(hass: Hass) {
   cache.set(hass.states, last);
   return value;
 }
+
+const withHiddenCache = new WeakMap<object, { key: string; value: Hass['entities'] }>();
+/** HAD's "hide everywhere" (`entities.hiddenEntityIds`, Customize hub) as registry-hidden entries, kept stable for the graph cache. */
+export function withHidden(entities: Hass['entities'], ids: readonly string[] | undefined): Hass['entities'] {
+  if (!entities || !ids?.length) return entities;
+  const key = ids.join('\u0000');
+  const saved = withHiddenCache.get(entities);
+  if (saved?.key === key) return saved.value;
+  const value = { ...entities };
+  for (const id of ids) if (value[id]) value[id] = { ...value[id], hidden: true };
+  withHiddenCache.set(entities, { key, value });
+  return value;
+}

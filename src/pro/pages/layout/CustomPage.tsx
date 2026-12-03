@@ -30,6 +30,9 @@ import {
   type SectionId
 } from '../../areas/page/roomLayout';
 import { ProEditBar } from '../../components/ProEditBar';
+import { CardsHubPanel } from '../../components/customize/CardsHubPanel';
+import { openCustomize } from '../../components/customize/hubStore';
+import { HubPortal } from '../../components/customize/HubPortal';
 import { VisibilityEditorSheet } from '../../components/VisibilityEditorSheet';
 import { useDeviceType } from '../../hooks/useDeviceType';
 import { useLayoutScope } from '../../hooks/useLayoutScope';
@@ -124,13 +127,16 @@ export function CustomPage({ id, label, sections, cards, header }: { id: string;
             New section
           </Button>
         ) : (
-          <Button size="sm" variant="tertiary" onPress={editor.begin} aria-label="Customize this page">
+          <Button size="sm" variant="tertiary" onPress={() => openCustomize('here')} aria-label="Customize this page">
             <HugeiconsIcon icon={DashboardSquareEditIcon} size={16} />
-            Customize page
+            Customize
           </Button>
         )}
       </div>
       <HiddenTray editor={editor} name={name} />
+      <HubPortal>
+        <CardsHubPanel editor={editor} page={id} name={name} titleOf={titleOf} has={(k) => byKey.has(k)} arrangeLabel={`Arrange ${label}`} noun="Cards" />
+      </HubPortal>
       {shown.map((s, i) => {
         const sec = sections.find((x) => x.id === s.id);
         const custom = isCustomRoomSection(l, s.id);

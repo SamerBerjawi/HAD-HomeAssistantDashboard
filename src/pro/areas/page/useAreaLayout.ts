@@ -60,6 +60,8 @@ export interface AreaLayoutEditor extends RoomEditor {
   redo: () => void;
   copyFromDevice: (source: AreaDevice) => void;
   resetToAuto: () => Promise<void>;
+  /** Changes the draft while editing, else saves the change to this device's layout at once (Customize hub). */
+  apply: (fn: (l: RoomLayout) => RoomLayout) => void;
 }
 
 export function useAreaLayout(
@@ -204,6 +206,16 @@ export function useAreaLayout(
     );
   }, [areaId, device, saveScopedPrefs]);
 
+  const apply = useCallback(
+    (fn: (l: RoomLayout) => RoomLayout) => {
+      if (histories) return update(fn);
+      const patch = areaLayoutPatch(areaId, device, fn(getPersistedForDevice(device)));
+      const areaMap = (patch.preferences as { proAreaLayouts: Record<string, Record<string, unknown>> }).proAreaLayouts[areaId];
+      void saveScopedPrefs({ roomModes: { [areaId]: 'custom' }, proAreaLayouts: { version: 1, [areaId]: areaMap } }, true);
+    },
+    [histories, update, areaId, device, getPersistedForDevice, saveScopedPrefs]
+  );
+
   const commit = useCallback(
     (fn: (l: RoomLayout) => RoomLayout) => {
       const next = fn(viewSaved);
@@ -229,6 +241,7 @@ export function useAreaLayout(
     update,
     undo,
     redo,
-    commit
+    commit,
+    apply
   };
 }

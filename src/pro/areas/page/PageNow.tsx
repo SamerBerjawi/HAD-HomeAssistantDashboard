@@ -16,6 +16,9 @@ import { roomSectionTitle, SECTION_ORDER, toggleCollapsed, visibleSections, type
 import { isActive, isAlert, roomSentence, sectionSummary } from './roomSummary';
 import { RoomGrid } from './RoomGrid';
 import { EmptyRoom, HiddenTray, RoomEditBar } from './RoomEditParts';
+import { openCustomize } from '../../components/customize/hubStore';
+
+const hubHere = () => openCustomize('here');
 import type { RoomEditor } from './useRoomEditor';
 import { gridEditing, nameOf, RoomNav, SectionHeading, type PageItem, type PageProps } from './pageKit';
 
@@ -40,10 +43,10 @@ export default function PageNow({ editor, ...props }: PageProps & { editor: Room
   return (
     <div className={cn(phone ? 'px-4 pb-6 pt-3' : 'px-6 pb-8 pt-4')}>
       <header className={cn('flex flex-col gap-1', phone ? 'mb-5' : 'mb-7')}>
-        <RoomNav room={room} rooms={props.rooms} onRoom={props.onRoom} onBack={props.onBack} right={room.items.length && phone && !editor.editing ? <RoomEditBar editor={editor} device={device} compact /> : null} />
+        <RoomNav room={room} rooms={props.rooms} onRoom={props.onRoom} onBack={props.onBack} right={room.items.length && phone && !editor.editing ? <RoomEditBar editor={editor} device={device} onCustomize={hubHere} compact /> : null} />
         <h1 className={cn('font-semibold tracking-[-0.02em]', phone ? 'text-[28px]' : 'text-[34px]')}>{room.name}</h1>
         {room.items.length ? <RoomSentence models={all} phone={phone} /> : null}
-        {room.items.length && (!phone || editor.editing) ? <div className="mt-2">{<RoomEditBar editor={editor} device={device} />}</div> : null}
+        {room.items.length && (!phone || editor.editing) ? <div className="mt-2">{<RoomEditBar editor={editor} device={device} onCustomize={hubHere} />}</div> : null}
       </header>
       {!room.items.length ? <EmptyRoom room={room.name} href={room.haUrl} /> : null}
       <HiddenTray editor={editor} name={nameOf(props)} />

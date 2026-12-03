@@ -31,6 +31,9 @@ import {
 import { sectionSummary } from './roomSummary';
 import { RoomGrid } from './RoomGrid';
 import { EmptyRoom, HiddenTray, RoomEditBar } from './RoomEditParts';
+import { openCustomize } from '../../components/customize/hubStore';
+
+const hubHere = () => openCustomize('here');
 import type { RoomEditor } from './useRoomEditor';
 import { AllRoomsButton, Facts, gridEditing, nameOf, lightsOff, RoomNav, RoomStepButtons, RoomTitlePicker, SectionHeading, type PageProps } from './pageKit';
 import { itemActive, NowBody, PinnedSection, RoomSentence } from './PageNow';
@@ -326,7 +329,7 @@ export default function PageRail({
     const rightControls =
       (room.items.length && !hideEditBar) || headerEnd ? (
         <span className="flex items-center gap-0.5">
-          {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} compact={!editor.editing} /> : null}
+          {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} onCustomize={hubHere} compact={!editor.editing} /> : null}
           {headerEnd}
         </span>
       ) : null;
@@ -341,7 +344,7 @@ export default function PageRail({
             <Facts models={all} className="text-[13px]" />
           </div>
         </header>
-        {editor.editing && room.items.length && !hideEditBar ? <div className="mb-3">{<RoomEditBar editor={editor} device={device} />}</div> : null}
+        {editor.editing && room.items.length && !hideEditBar ? <div className="mb-3">{<RoomEditBar editor={editor} device={device} onCustomize={hubHere} />}</div> : null}
         {scenes.length ? (
           <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
             {scenes.map((k) => (
@@ -365,7 +368,7 @@ export default function PageRail({
   const desktopTopActions = (
     <div className="flex items-center gap-1">
       {/* Top row, beside All rooms, so it's found (owner, 2026-11-30). */}
-      {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} /> : null}
+      {room.items.length && !hideEditBar ? <RoomEditBar editor={editor} device={device} onCustomize={hubHere} /> : null}
       <AllRoomsButton onBack={props.onBack} />
       <RoomStepButtons room={room} rooms={props.rooms} onRoom={props.onRoom} />
       {headerEnd}

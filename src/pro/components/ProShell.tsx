@@ -1,9 +1,13 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import ProSidebar from './ProSidebar';
 import ProMobileNav from './ProMobileNav';
 import { ProCompactHeader, ProPageHeader } from './ProPageHeader';
 import { PageHeaderContext, ShellNotificationsContext, type PageHeaderMeta } from './pageHeaderContext';
+import { useHub } from './customize/hubStore';
+import { proPageLabel } from './proNav';
+
+const CustomizeHub = lazy(() => import('./customize/CustomizeHub').then((m) => ({ default: m.CustomizeHub })));
 
 interface ProShellProps {
   page: string;
@@ -24,6 +28,10 @@ export default function ProShell({ page, darkMode, onNavigate, onToggleTheme, on
   const [compact, setCompact] = useState(false);
   const setMeta = useCallback((m: PageHeaderMeta) => setMetaState(m), []);
   const onCompactChange = useCallback((c: boolean) => setCompact(c), []);
+  // Loaded on first open, then kept mounted so the drawer can animate closed.
+  const hubWanted = useHub((s) => s.open);
+  const [hubLoaded, setHubLoaded] = useState(false);
+  if (hubWanted && !hubLoaded) setHubLoaded(true);
 
   return (
     <div className={cn('pro absolute inset-0 flex', darkMode && 'dark')} data-page={page}>
@@ -58,6 +66,11 @@ export default function ProShell({ page, darkMode, onNavigate, onToggleTheme, on
         </div>
       </main>
 
+      {hubLoaded ? (
+        <Suspense fallback={null}>
+          <CustomizeHub page={page} pageLabel={proPageLabel(page)} darkMode={darkMode} />
+        </Suspense>
+      ) : null}
       <ProMobileNav page={page} darkMode={darkMode} onNavigate={onNavigate} onToggleTheme={onToggleTheme} />
     </div>
   );

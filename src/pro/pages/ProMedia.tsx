@@ -4,12 +4,10 @@
  * shelves, the AirPlay sheet and the Room bar, on live Home Assistant media players
  * (`useMediaHome`). Loading, no players and "HA unreachable" page states.
  */
-import { useState } from 'react';
-import { Button } from '@heroui/react';
-import { HugeiconsIcon } from '@hugeicons/react';
-import { Settings01Icon } from '@hugeicons/core-free-icons';
 import { haWebSocketService } from '@/services/haWebSocket';
 import { useAutoLayoutStore } from '@/store/useAutoLayoutStore';
+import { CustomizeButton } from '../components/customize/HubButtons';
+import { HubPortal } from '../components/customize/HubPortal';
 import { useMediaHome } from '../hooks/useMediaHome';
 import { useBoxSize } from '../widgets/shared/useBoxSize';
 import { useInDark } from '../widgets/shared/useInDark';
@@ -23,7 +21,6 @@ export default function ProMedia() {
   const { ref: darkRef, isDark } = useInDark<HTMLDivElement>();
   const width = box.width;
   const haUrl = useAutoLayoutStore((s) => s.serverUrl);
-  const [settings, setSettings] = useState(false);
 
   const retry = () => {
     const url = haWebSocketService.getCurrentUrl();
@@ -35,12 +32,11 @@ export default function ProMedia() {
   return (
     <div ref={box.ref} className="min-w-0">
       <div className="mb-2 flex justify-end">
-        <Button size="sm" variant="ghost" onPress={() => setSettings(true)}>
-          <HugeiconsIcon icon={Settings01Icon} size={16} />
-          Media settings
-        </Button>
+        <CustomizeButton />
       </div>
-      <MediaSettingsModal isOpen={settings} onOpenChange={setSettings} />
+      <HubPortal>
+        <MediaSettingsModal isOpen onOpenChange={() => {}} />
+      </HubPortal>
       <div ref={darkRef}>
         {loading ? (
           <MediaLoading width={width} />

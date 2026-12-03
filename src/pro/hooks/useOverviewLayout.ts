@@ -59,6 +59,8 @@ export interface OverviewLayoutApi {
   copyFromDevice: (source: DeviceType) => void;
   applyHiddenToAllDevices: () => void;
   update: (fn: (layout: DeviceLayout) => DeviceLayout) => void;
+  /** Changes the draft while editing, else saves the change to this device's layout at once (Customize hub). */
+  apply: (fn: (layout: DeviceLayout) => DeviceLayout) => void;
   undo: () => void;
   redo: () => void;
   cancel: () => void;
@@ -188,6 +190,15 @@ export function useOverviewLayout(
     end();
   }, [end, saveScopedPrefs, widgets]);
 
+  const apply = useCallback(
+    (fn: (layout: DeviceLayout) => DeviceLayout) => {
+      if (isEditing) return update(fn);
+      const patch = deviceLayoutPatch(device, normalizeDeviceLayout(fn(persistedSaved), widgets, device));
+      void saveScopedPrefs({ overviewMode: 'custom', proOverviewLayout: { version: 1, ...(patch.preferences?.proOverviewLayout ?? {}) } }, true);
+    },
+    [isEditing, update, device, persistedSaved, widgets, saveScopedPrefs]
+  );
+
   const resetToDefault = useCallback(
     () => update(() => buildDefaultDeviceLayout(widgets, device)),
     [device, update, widgets]
@@ -238,6 +249,7 @@ export function useOverviewLayout(
     copyFromDevice,
     applyHiddenToAllDevices,
     update,
+    apply,
     undo,
     redo,
     cancel: end,

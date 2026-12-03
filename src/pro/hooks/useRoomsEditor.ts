@@ -75,6 +75,8 @@ export interface RoomsEditorApi {
   switchEditingDevice: (target: DeviceType) => void;
   copyFromDevice: (source: DeviceType) => void;
   updateDevicePrefs: (patch: Partial<RoomsPagePrefs>) => void;
+  /** Changes the draft while editing, else saves this device's page options at once (Customize hub). */
+  applyPrefs: (patch: Partial<RoomsPagePrefs>) => void;
   setRoomSize: (areaId: string, size: TileSizeChoice) => void;
   applySizesToAllDevices: () => void;
   moveRoomOnto: (allModel: RoomsPageModel, floorId: string | null, activeId: string, overId: string) => void;
@@ -236,6 +238,14 @@ export function useRoomsEditor(viewDevice: DeviceType): RoomsEditorApi {
       });
     },
     [editingDevice, getPersistedPrefs, updateDraft]
+  );
+
+  const applyPrefs = useCallback(
+    (patch: Partial<RoomsPagePrefs>) => {
+      if (history) return updateDevicePrefs(patch);
+      void saveScopedPrefs({ roomsMode: 'custom', [ROOMS_PREF_KEY]: roomsPrefsPatch(activeDevice, { ...getPersistedPrefs(activeDevice), ...patch }) }, true);
+    },
+    [history, updateDevicePrefs, saveScopedPrefs, activeDevice, getPersistedPrefs]
   );
 
   const setRoomSize = useCallback(
@@ -442,6 +452,7 @@ export function useRoomsEditor(viewDevice: DeviceType): RoomsEditorApi {
     switchEditingDevice,
     copyFromDevice,
     updateDevicePrefs,
+    applyPrefs,
     setRoomSize,
     applySizesToAllDevices,
     moveRoomOnto,

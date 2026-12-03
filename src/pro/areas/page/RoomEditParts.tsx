@@ -17,12 +17,13 @@ const DEVICE_NAMES: Record<AnyDevice, string> = {
   wide: 'Tablet & desktop layout'
 };
 
-export function RoomEditBar({ editor, device, compact }: { editor: RoomEditor; device: AnyDevice; compact?: boolean }) {
+/** `onCustomize`: the room page opens the Customize hub; the studio starts editing straight away. */
+export function RoomEditBar({ editor, device, compact, onCustomize }: { editor: RoomEditor; device: AnyDevice; compact?: boolean; onCustomize?: () => void }) {
   if (!editor.editing) {
     return (
-      <Button size="sm" variant="tertiary" onPress={editor.begin} isIconOnly={compact} aria-label="Customize this room" className={compact ? 'size-9 min-w-0 rounded-full' : ''}>
+      <Button size="sm" variant="tertiary" onPress={onCustomize ?? editor.begin} isIconOnly={compact} aria-label="Customize this room" className={compact ? 'size-9 min-w-0 rounded-full' : ''}>
         <HugeiconsIcon icon={DashboardSquareEditIcon} size={16} />
-        {compact ? null : 'Customize room'}
+        {compact ? null : 'Customize'}
       </Button>
     );
   }

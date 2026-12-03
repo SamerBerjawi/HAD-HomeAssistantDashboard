@@ -4,7 +4,8 @@ import { Home01Icon, SidebarLeft01Icon } from '@hugeicons/core-free-icons';
 import { cn } from '@/lib/utils';
 import { useSidebarCollapsed } from '../hooks/useSidebarCollapsed';
 import { SidebarNavRow, SidebarSectionDividers } from '../ui/untitledui/SidebarSectionDividers';
-import { PRO_SETTINGS_ITEM, useVisibleNavGroups } from './proNav';
+import { PRO_CUSTOMIZE_ITEM, PRO_SETTINGS_ITEM, useVisibleNavGroups } from './proNav';
+import { openCustomize } from './customize/hubStore';
 import { AccountMenu, ConnectionStatusChip, MaybeTip, ThemeToggleButton } from './ProAccountControls';
 
 interface ProSidebarProps {
@@ -45,7 +46,8 @@ export default function ProSidebar({ page, darkMode, onNavigate, onToggleTheme }
 
   const footer = (
     <>
-      <div className={cn(collapsed ? 'flex justify-center' : 'w-full')}>
+      <div className={cn(collapsed ? 'flex flex-col items-center' : 'w-full')}>
+        <SidebarNavRow item={PRO_CUSTOMIZE_ITEM} current={false} collapsed={collapsed} onPress={() => openCustomize()} />
         <SidebarNavRow item={PRO_SETTINGS_ITEM} current={page === 'settings'} collapsed={collapsed} onPress={() => onNavigate('settings')} />
       </div>
       <div className={cn('flex items-center gap-2', collapsed ? 'flex-col' : 'justify-between px-2')}>

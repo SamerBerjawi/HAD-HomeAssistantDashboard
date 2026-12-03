@@ -42,6 +42,9 @@ import { useProEditChrome } from '../../store/useProEditChrome';
 import { useHaPicture } from '../../widgets/shared/useHaPicture';
 import type { RoomItem } from '../../lib/roomsPage';
 import { RoomSettingsSheet } from '../rooms/RoomSettingsSheet';
+import { CardsHubPanel } from '../../components/customize/CardsHubPanel';
+import { openCustomize } from '../../components/customize/hubStore';
+import { HubPortal } from '../../components/customize/HubPortal';
 import { RoomEntitiesSheet } from './RoomEntitiesSheet';
 import { TileEditSheet } from './TileEditSheet';
 import { useRoomView } from './useRoomView';
@@ -123,8 +126,6 @@ export default function RoomPage({ areaId, rooms, onBack, onOpenRoom }: RoomPage
   const editor = useAreaLayout(areaId, items, activeDevice, foldAll);
   const setEditingPage = useProEditChrome((s) => s.setEditingPage);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [entitiesOpen, setEntitiesOpen] = useState(false);
   const [editTileKey, setEditTileKey] = useState<string | null>(null);
   const [sectionDialog, setSectionDialog] = useState<{ mode: 'create' } | { mode: 'rename'; id: SectionId } | null>(null);
   const [sectionNameInput, setSectionNameInput] = useState('');
@@ -279,7 +280,7 @@ export default function RoomPage({ areaId, rooms, onBack, onOpenRoom }: RoomPage
           const t = byKey.get(k);
           if (t && !t.focus) setEditTileKey(k);
         }}
-        onOpenEntities={() => setEntitiesOpen(true)}
+        onOpenEntities={() => openCustomize('here')}
         onAddSection={() => {
           setSectionNameInput('');
           setSectionDialog({ mode: 'create' });
@@ -339,7 +340,7 @@ export default function RoomPage({ areaId, rooms, onBack, onOpenRoom }: RoomPage
           primaryAction={{
             label: 'Room',
             icon: Settings01Icon,
-            onPress: () => setSettingsOpen(true)
+            onPress: () => openCustomize('here')
           }}
           extraActions={
             otherRooms.length > 0 ? (
@@ -363,14 +364,11 @@ export default function RoomPage({ areaId, rooms, onBack, onOpenRoom }: RoomPage
         />
       ) : null}
 
-      <RoomSettingsSheet areaId={areaId} isOpen={settingsOpen} onOpenChange={setSettingsOpen} />
-      <RoomEntitiesSheet
-        areaId={areaId}
-        areaName={room.name}
-        isOpen={entitiesOpen}
-        onOpenChange={setEntitiesOpen}
-        autoTileEntityIds={autoTileEntityIds}
-      />
+      <HubPortal>
+        <CardsHubPanel editor={editor} page="rooms" name={name} titleOf={(id) => roomSectionTitle(editor.layout, id)} has={(k) => byKey.has(k)} arrangeLabel="Arrange this room" noun="Tiles" />
+        <RoomSettingsSheet areaId={areaId} isOpen onOpenChange={() => {}} />
+        <RoomEntitiesSheet areaId={areaId} areaName={room.name} isOpen onOpenChange={() => {}} autoTileEntityIds={autoTileEntityIds} />
+      </HubPortal>
       <TileEditSheet
         entityId={editTileEntityId}
         isOpen={Boolean(editTileEntityId)}

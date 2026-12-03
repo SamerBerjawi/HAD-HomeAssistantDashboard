@@ -6,6 +6,7 @@ import {
   FlashIcon,
   HeartCheckIcon,
   MusicNote01Icon,
+  PaintBoardIcon,
   PuzzleIcon,
   Robot01Icon,
   Router01Icon,
@@ -52,17 +53,29 @@ export const PRO_NAV_GROUPS: SidebarNavGroup[] = [
 ];
 
 export const PRO_SETTINGS_ITEM: SidebarNavItem = { id: 'settings', label: 'Settings', icon: Settings01Icon };
+/** The one door to the Customize hub (docs/pro-ui/CUSTOMIZE.md); not a page, it opens a drawer. */
+export const PRO_CUSTOMIZE_ITEM: SidebarNavItem = { id: 'customize', label: 'Customize', icon: PaintBoardIcon };
+
+/** A page's nav label (Settings included), for the hub's "This page". */
+export const proPageLabel = (id: string) => PRO_NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === id)?.label ?? (id === 'settings' ? 'Settings' : id);
+
+/** The nav groups with each group's pages in the user's order (`navigation.pageOrder`); the Overview stays first. */
+export function orderedNavGroups(order: readonly string[] = []): SidebarNavGroup[] {
+  const rank = (id: string) => (id === 'overview' ? -1 : order.includes(id) ? order.indexOf(id) : order.length);
+  return PRO_NAV_GROUPS.map((g) => ({ ...g, items: [...g.items].sort((a, b) => rank(a.id) - rank(b.id)) }));
+}
 
 /** Nav groups minus the pages hidden in Settings; empty groups are dropped. */
 export function useVisibleNavGroups(): SidebarNavGroup[] {
   const { config } = useUserConfig();
   const hidden = config?.navigation?.hiddenPages;
+  const order = config?.navigation?.pageOrder;
   return useMemo(() => {
     const hiddenSet = new Set(hidden ?? []);
-    return PRO_NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => MANDATORY.has(i.id) || !hiddenSet.has(i.id)) })).filter(
+    return orderedNavGroups(order).map((g) => ({ ...g, items: g.items.filter((i) => MANDATORY.has(i.id) || !hiddenSet.has(i.id)) })).filter(
       (g) => g.items.length > 0
     );
-  }, [hidden]);
+  }, [hidden, order]);
 }
 
 /**

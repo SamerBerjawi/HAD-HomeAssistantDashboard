@@ -4,9 +4,10 @@
  * - Direct in-place Edit Mode with drag-and-drop tiles, floor controls, 20-step Undo/Redo,
  *   per-device density/options, per-room Settings sheet, and floating bottom `ProEditBar`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Button } from '@heroui/react';
-import { PaintBoardIcon, SlidersHorizontalIcon } from '@hugeicons/core-free-icons';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { PaintBoardIcon, SlidersHorizontalIcon, Sofa01Icon } from '@hugeicons/core-free-icons';
 import { useUserConfig } from '@/contexts/ConfigContext';
 import { cn } from '@/lib/utils';
 import { buildRoomPath } from '@/services/appShell';
@@ -22,8 +23,10 @@ import { useDerivedModel } from '../widgets/shared/entities';
 import { useOpenArea } from '../widgets/shared/navigate';
 import RoomPage from './room/RoomPage';
 import { RoomsCustomizeSheet } from './rooms/RoomsCustomizeSheet';
+import { ArrangeButton } from '../components/customize/HubButtons';
+import { openCustomize, useHub } from '../components/customize/hubStore';
+import { HubPortal } from '../components/customize/HubPortal';
 import RoomsExplorer, { type RoomsExplorerEditProps } from './rooms/RoomsExplorer';
-import { RoomSettingsSheet } from './rooms/RoomSettingsSheet';
 
 const EMPTY: string[] = [];
 const DEVICE_MAX_WIDTH: Record<DeviceType, number | undefined> = { phone: 430, tablet: 1024, desktop: undefined };
@@ -66,8 +69,7 @@ export default function ProRooms() {
   const editor = useRoomsEditor(viewDevice);
   const { model, all } = useRoomsPageModels(effectiveFavorites, editor.draftOverrides);
 
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const [settingsAreaId, setSettingsAreaId] = useState<string | null>(null);
+  const goHub = useHub((s) => s.go);
   const openArea = useOpenArea();
   const selectedAreaId = useAutoLayoutStore((s) => s.selectedAreaId ?? null);
   const setSelectedAreaId = useAutoLayoutStore((s) => s.setSelectedAreaId);
@@ -130,7 +132,7 @@ export default function ProRooms() {
   }, [selectedAreaId]);
 
   const menu = useMemo(
-    () => (selectedAreaId ? [] : [{ id: 'customize', label: 'Customize page', icon: PaintBoardIcon, onAction: () => editor.begin() }]),
+    () => (selectedAreaId ? [] : [{ id: 'customize', label: 'Customize', icon: PaintBoardIcon, onAction: () => openCustomize('here') }]),
     [selectedAreaId, editor]
   );
   useProPageHeader({ menu, hideHeader: Boolean(selectedAreaId) });
@@ -164,7 +166,7 @@ export default function ProRooms() {
     onMoveRoomBy: (floorId, areaId, dir) => editor.moveRoomBy(all, model, floorId, areaId, dir),
     onSetRoomSize: editor.setRoomSize,
     onToggleFavorite: editor.toggleFavoriteRoom,
-    onOpenRoomSettings: (areaId) => setSettingsAreaId(areaId),
+    onOpenRoomSettings: (areaId) => openCustomize(`room:${areaId}`),
     onHideRoom: editor.toggleHideRoom,
     onShowRoom: editor.toggleHideRoom,
     onMoveFloorBy: (floorId, dir) => editor.moveFloorBy(all, floorId, dir),
@@ -182,7 +184,7 @@ export default function ProRooms() {
           model={model}
           prefs={editor.prefs}
           onOpenRoom={(id) => openRoom(id, false)}
-          onCustomize={editor.begin}
+          onCustomize={() => openCustomize('here')}
           edit={explorerEdit}
         />
       </div>
@@ -223,7 +225,7 @@ export default function ProRooms() {
           primaryAction={{
             label: 'Options',
             icon: SlidersHorizontalIcon,
-            onPress: () => setOptionsOpen(true)
+            onPress: () => openCustomize('here')
           }}
           extraActions={
             <Button size="sm" variant="ghost" onPress={editor.applySizesToAllDevices} className="h-7 text-xs">
@@ -233,23 +235,22 @@ export default function ProRooms() {
         />
       ) : null}
 
-      <RoomsCustomizeSheet
-        model={all}
-        prefs={editor.prefs}
-        editingDevice={editor.editingDevice}
-        isOpen={optionsOpen}
-        onOpenChange={setOptionsOpen}
-        onUpdatePrefs={editor.updateDevicePrefs}
-        onResetPageOptions={editor.resetToDefault}
-      />
-
-      <RoomSettingsSheet
-        areaId={settingsAreaId}
-        isOpen={Boolean(settingsAreaId)}
-        onOpenChange={(open) => {
-          if (!open) setSettingsAreaId(null);
-        }}
-      />
+      <HubPortal>
+        {editor.editing ? null : <ArrangeButton onArrange={editor.begin} label="Arrange the Rooms page" />}
+        <Button variant="secondary" onPress={() => goHub('rooms')} className="gap-1.5 self-start rounded-full">
+          <HugeiconsIcon icon={Sofa01Icon} size={16} />
+          Show, hide or set up rooms
+        </Button>
+        <RoomsCustomizeSheet
+          model={all}
+          prefs={editor.prefs}
+          editingDevice={editor.editing ? editor.editingDevice : viewDevice}
+          isOpen
+          onOpenChange={() => {}}
+          onUpdatePrefs={editor.applyPrefs}
+          onResetPageOptions={editor.editing ? editor.resetToDefault : undefined}
+        />
+      </HubPortal>
     </>
   );
 }

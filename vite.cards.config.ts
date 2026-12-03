@@ -8,6 +8,7 @@ export default defineConfig({
   resolve:{alias:[
     {find:/^@\/(store\/useAutoLayoutStore|contexts\/ConfigContext|lib\/cameraSources|services\/haImageService)$/,replacement:adapter('runtime.tsx')},
     {find:/^\.\.?\/(?:.*\/)?(useServiceCall|useHaPicture|useSheetParam|useLayoutScope|shared\/navigate)$/,replacement:adapter('runtime.tsx')},
+    {find:/^\.\/hubAdapter$/,replacement:adapter('hub-adapter.tsx')},
     {find:'@/services/haWebSocket',replacement:adapter('request.ts')},
     // Relative imports of the same modules (older code under src/hooks and src/services).
     {find:/^(?:\.\.?\/)+(?:store\/useAutoLayoutStore|(?:services\/)?haImageService|(?:contexts\/)?ConfigContext)$/,replacement:adapter('runtime.tsx')},

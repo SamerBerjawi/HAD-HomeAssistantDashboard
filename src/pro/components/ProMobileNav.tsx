@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 import GlassSurface from '../ui/reactbits/GlassSurface';
 import { SidebarNavRow } from '../ui/untitledui/SidebarSectionDividers';
 import { useProEditChrome } from '../store/useProEditChrome';
-import { PRO_NAV_GROUPS, PRO_SETTINGS_ITEM, useVisibleNavGroups } from './proNav';
+import { PRO_CUSTOMIZE_ITEM, PRO_NAV_GROUPS, PRO_SETTINGS_ITEM, useVisibleNavGroups } from './proNav';
+import { openCustomize } from './customize/hubStore';
 import { AccountMenu, ConnectionStatusChip, ThemeToggleButton } from './ProAccountControls';
 
 /**
@@ -111,6 +112,7 @@ export default function ProMobileNav({ page, darkMode, onNavigate, onToggleTheme
                 </section>
               ))}
               <Separator variant="tertiary" className="mx-2 w-auto" />
+              <SidebarNavRow item={PRO_CUSTOMIZE_ITEM} current={false} collapsed={false} onPress={() => { setMoreOpen(false); openCustomize(); }} />
               <SidebarNavRow item={PRO_SETTINGS_ITEM} current={page === 'settings'} collapsed={false} onPress={() => go('settings')} />
               <div className="flex items-center justify-between px-2">
                 <ConnectionStatusChip />

@@ -109,6 +109,8 @@ export interface UserDashboardConfig {
       vehicleImageUrl?: string;
       targetSocDefault?: number;
       batteryCapacityKwh?: number;
+      /** The car's device: the finder reads only its entities (the Car card's editor sets it). */
+      deviceId?: string;
     };
     bike: {
       customName?: string;
@@ -193,6 +195,8 @@ export interface UserDashboardConfig {
   };
   navigation?: {
     hiddenPages?: string[];
+    /** Page ids in the user's menu order (Customize hub); pages not listed keep their default place. */
+    pageOrder?: string[];
   };
   preferences?: {
     backgroundStyle?: 'glow' | 'flat';

@@ -35,7 +35,8 @@ function DevicePicker({ label, value, onChange }: { label: string; value: Device
   );
 }
 
-export function LayoutsTab() {
+/** `sharing={false}` in At Home Cards, where every HA user keeps their own settings. */
+export function LayoutsTab({ sharing = true }: { sharing?: boolean } = {}) {
   const { config } = useUserConfig();
   const {
     scope,
@@ -184,7 +185,7 @@ export function LayoutsTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Card title="Sharing" icon={UserGroupIcon}>
+      {sharing ? <Card title="Sharing" icon={UserGroupIcon}>
         <p className="text-[13px] text-muted">
           {scope.isAdmin
             ? scope.shareEnabled
@@ -199,7 +200,7 @@ export function LayoutsTab() {
         <div className="pro-soft rounded-2xl px-3.5 py-2.5 has-[>div:empty]:hidden">
           <LayoutScopeBar scope={scope} onAdminTargetChange={setAdminTarget} onToggleShare={(on) => void toggleShareEnabled(on)} onForkToPersonal={() => void forkToPersonal()} onRevertToShared={() => void revertToShared()} />
         </div>
-      </Card>
+      </Card> : null}
 
       <Card title="This screen" icon={SmartPhone01Icon} aside={<span className="text-[12px] text-muted">Now {DEVICE_LABEL[device]} · detected {DEVICE_LABEL[detected]}</span>}>
         <p className="text-[13px] text-muted">Pin this browser (a wall tablet, say) to one layout, whatever its size.</p>
