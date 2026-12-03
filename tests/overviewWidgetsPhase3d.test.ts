@@ -43,10 +43,10 @@ describe('Phase 3d widgets', () => {
     expect(buildVacuumsModelFromStore(store({})).totalCount).toBe(0);
   });
 
-  it('registers Media and Vacuums in their own sections', () => {
+  it('registers Media and Vacuums in Home & devices', () => {
     expect(WIDGET_BY_ID.get('media')?.section).toBe('media');
-    expect(WIDGET_BY_ID.get('vacuums')?.section).toBe('vacuums');
+    expect(WIDGET_BY_ID.get('vacuums')?.section).toBe('media');
     const layout = buildDefaultDeviceLayout(WIDGET_LAYOUT_INFO, 'desktop');
-    expect(layout.items.media).toEqual([{ i: 'media', x: 0, y: 0, size: 'w' }]);
+    expect(layout.items.media?.map((p) => p.i)).toEqual(['media', 'vacuums', 'car', 'switches']);
   });
 });

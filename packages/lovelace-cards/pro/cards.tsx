@@ -107,7 +107,7 @@ function Widget({room,page,widget,config,open,close,item,show}:{room:boolean;pag
   const rows = config.grid_options?.rows;
   const box = useBoxSize<HTMLDivElement>({width:999,height:typeof rows==='number' ? rows*64-8 : 999});
   const tile = !page && !room && tileShape(box.width,box.height);
-  return <>{widget.section==='energy' && !page && <EnergyData/>}{config.title && !tile && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
+  return <>{widget.id.startsWith('energy_') && !page && <EnergyData/>}{config.title && !tile && <strong className="shrink-0 truncate px-2">{config.title}</strong>}
     <div ref={box.ref} className="min-h-0 flex-1">{page==='room' ? <RoomPageView area={config.area!}/> : page ? <PageView page={page}/> : room ? <RoomCard options={config.room_options} area={config.area} size={config.size}/> : tile ? <WidgetTile widget={widget} model={model} width={box.width} height={box.height} onOpen={open}/> : Body && <Suspense fallback={null}><Body model={model} size={widgetSize} onOpenDetails={open}/></Suspense>}</div>
     {show && Sheet && <Suspense fallback={null}><Sheet model={model} key={item} itemId={item} onClose={close}/></Suspense>}</>;
 }

@@ -8,7 +8,7 @@
  *   once, to migrate an existing arrangement.
  */
 import type { UserDashboardConfig } from '@/types/userConfig';
-import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, type OverviewSectionId } from './overviewSections';
+import { DEFAULT_OVERVIEW_SECTION_ORDER, OVERVIEW_SECTION_LABELS, RETIRED_OVERVIEW_SECTIONS, type OverviewSectionId } from './overviewSections';
 import { normalizeRulesMap, type VisibilityRuleSet } from './visibilityRules';
 
 export type WidgetSize = 's' | 'w' | 't' | 'l';
@@ -292,15 +292,19 @@ export function appendToFlow(placements: readonly LayoutPlacement[], id: string,
   return settlePlacements([...rest, { i: id, x: 0, y: bottomRow(rest, cols), size }], cols);
 }
 
+/** Off a new Overview but one tap away in Add: Energy flow is the Energy page's job. */
+const DEFAULT_HIDDEN_WIDGETS: readonly string[] = ['energy_flow'];
+
 /** Registry defaults for one device type: default sizes, widgets in registry order per section. */
 export function buildDefaultDeviceLayout(widgets: readonly LayoutWidgetInfo[], device: DeviceType): DeviceLayout {
   const cols = DEVICE_COLUMNS[device];
   const items: DeviceLayout['items'] = {};
+  const hidden = widgets.filter((w) => DEFAULT_HIDDEN_WIDGETS.includes(w.id)).map((w) => w.id);
   for (const section of DEFAULT_OVERVIEW_SECTION_ORDER) {
-    const list = widgets.filter((w) => w.section === section).map((w) => ({ i: w.id, size: w.defaultSize }));
+    const list = widgets.filter((w) => w.section === section && !hidden.includes(w.id)).map((w) => ({ i: w.id, size: w.defaultSize }));
     if (list.length > 0) items[section] = flowPlacements(list, cols);
   }
-  return { sectionOrder: [...DEFAULT_OVERVIEW_SECTION_ORDER], collapsed: [], hidden: [], items };
+  return { sectionOrder: [...DEFAULT_OVERVIEW_SECTION_ORDER], collapsed: [], hidden, items };
 }
 
 /**
@@ -348,10 +352,11 @@ export function normalizeDeviceLayout(stored: unknown, widgets: readonly LayoutW
   }
 
   const sectionIds = new Set<string>([...DEFAULT_OVERVIEW_SECTION_ORDER, ...customIds]);
-  const asSections = (v: unknown): AnyOverviewSectionId[] =>
-    Array.isArray(v)
-      ? (v.filter((s, idx) => typeof s === 'string' && sectionIds.has(s) && v.indexOf(s) === idx) as AnyOverviewSectionId[])
-      : [];
+  const asSections = (stored: unknown): AnyOverviewSectionId[] => {
+    if (!Array.isArray(stored)) return [];
+    const v = stored.map((s) => (typeof s === 'string' ? (RETIRED_OVERVIEW_SECTIONS[s] ?? s) : s));
+    return v.filter((s, idx) => typeof s === 'string' && sectionIds.has(s) && v.indexOf(s) === idx) as AnyOverviewSectionId[];
+  };
 
   const sectionOrder = asSections(raw.sectionOrder);
   // Sections a saved order lacks go at the end, except Rooms (added 2026-11-20), which goes first
@@ -366,8 +371,9 @@ export function normalizeDeviceLayout(stored: unknown, widgets: readonly LayoutW
 
   const sectionOverrides: Record<string, AnyOverviewSectionId> = {};
   if (raw.sectionOverrides && typeof raw.sectionOverrides === 'object' && !Array.isArray(raw.sectionOverrides)) {
-    for (const [wid, target] of Object.entries(raw.sectionOverrides as Record<string, unknown>)) {
-      if (typeof target === 'string' && byId.has(wid) && sectionIds.has(target)) {
+    for (const [wid, stored] of Object.entries(raw.sectionOverrides as Record<string, unknown>)) {
+      const target = typeof stored === 'string' ? (RETIRED_OVERVIEW_SECTIONS[stored] ?? stored) : stored;
+      if (typeof target === 'string' && byId.has(wid) && sectionIds.has(target) && target !== byId.get(wid)!.section) {
         sectionOverrides[wid] = target;
       }
     }
@@ -379,8 +385,12 @@ export function normalizeDeviceLayout(stored: unknown, widgets: readonly LayoutW
   const seen = new Set<string>(hidden);
   const items: DeviceLayout['items'] = {};
   for (const section of sectionIds) {
-    const list = Array.isArray(storedItems[section]) ? (storedItems[section] as unknown[]) : [];
     const kept: LayoutPlacement[] = [];
+    // A merged-away section's cards follow on rows below the section that absorbed it.
+    const sources = [section, ...Object.keys(RETIRED_OVERVIEW_SECTIONS).filter((old) => RETIRED_OVERVIEW_SECTIONS[old] === section)];
+    for (const source of sources) {
+    const list = Array.isArray(storedItems[source]) ? (storedItems[source] as unknown[]) : [];
+    const below = source === section ? 0 : bottomRow(kept, cols);
     for (const entry of list) {
       if (!entry || typeof entry !== 'object') continue;
       const p = entry as Partial<LayoutPlacement>;
@@ -390,7 +400,7 @@ export function normalizeDeviceLayout(stored: unknown, widgets: readonly LayoutW
         const size = p.size && allowed.includes(p.size) ? p.size : pinnedCardDefaultSize(p.i);
         const w = cellsFor(size, cols).w;
         const x = Number.isInteger(p.x) && (p.x as number) >= 0 ? Math.min(p.x as number, cols - w) : 0;
-        const y = Number.isInteger(p.y) && (p.y as number) >= 0 ? (p.y as number) : 0;
+        const y = (Number.isInteger(p.y) && (p.y as number) >= 0 ? (p.y as number) : 0) + below;
         kept.push({ i: p.i, x, y, size });
         seen.add(p.i);
         continue;
@@ -400,9 +410,10 @@ export function normalizeDeviceLayout(stored: unknown, widgets: readonly LayoutW
       const size = p.size && def.sizes.includes(p.size) ? p.size : def.defaultSize;
       const w = cellsFor(size, cols).w;
       const x = Number.isInteger(p.x) && (p.x as number) >= 0 ? Math.min(p.x as number, cols - w) : 0;
-      const y = Number.isInteger(p.y) && (p.y as number) >= 0 ? (p.y as number) : 0;
+      const y = (Number.isInteger(p.y) && (p.y as number) >= 0 ? (p.y as number) : 0) + below;
       kept.push({ i: def.id, x, y, size });
       seen.add(def.id);
+    }
     }
     const missing = widgets.filter((w) => sectionForWidget(w) === section && !seen.has(w.id));
     for (const w of missing) seen.add(w.id);

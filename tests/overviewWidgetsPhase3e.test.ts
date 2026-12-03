@@ -11,8 +11,8 @@ const config = (overview: Partial<UserDashboardConfig['overview']>): UserDashboa
   ({ ...DEFAULT_USER_CONFIG, overview: { ...DEFAULT_USER_CONFIG.overview, ...overview } }) as UserDashboardConfig;
 
 describe('Phase 3e energy widgets', () => {
-  it('three widgets in the Energy section share one model', () => {
-    for (const w of [energyNowWidget, energyTodayWidget, energyFlowWidget]) expect(w.section).toBe('energy');
+  it('three energy widgets in the Climate & energy section share one model', () => {
+    for (const w of [energyNowWidget, energyTodayWidget, energyFlowWidget]) expect(w.section).toBe('climate');
     expect(energyNowWidget.useModel).toBe(energyTodayWidget.useModel);
     expect(energyFlowWidget.sizes).toEqual(['l']);
   });
@@ -52,7 +52,7 @@ describe('Phase 3e energy widgets', () => {
       'desktop',
       LEGACY_WIDGET_IDS
     );
-    expect(layout.items.energy?.map((p) => [p.i, p.size])).toEqual([
+    expect(layout.items.climate?.filter((p) => p.i.startsWith('energy_')).map((p) => [p.i, p.size])).toEqual([
       ['energy_today', 'w'],
       ['energy_now', 'w'],
       ['energy_flow', 'l']

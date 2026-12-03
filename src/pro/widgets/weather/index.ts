@@ -14,7 +14,7 @@ import { useWeatherModel } from './useWeatherModel';
  */
 export const weatherWidget = defineWidget<ProOverviewWeatherModel>({
   id: 'weather',
-  section: 'climate',
+  section: 'people',
   title: 'Weather',
   icon: SunCloud02Icon,
   sizes: ['s', 'w', 't', 'l'],

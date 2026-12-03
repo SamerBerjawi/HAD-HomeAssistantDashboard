@@ -15,11 +15,11 @@ type Body = ComponentType<DesignedWidgetProps<ProOverviewEnergyModel>>;
 export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
   const energyNowWidget = defineWidget<ProOverviewEnergyModel>({
     id: 'energy_now',
-    section: 'energy',
+    section: 'climate',
     title: 'Energy now',
     icon: FlashIcon,
     sizes: ['s', 'w', 'l'],
-    defaultSize: 'l',
+    defaultSize: 'w',
     useModel: useEnergyModel,
     // Owner choice (WIDGET_DESIGN.md, Phase 4): concept A's layout on concept B's colours.
     designs: [{ id: 'glow', name: 'Glow', description: 'Home draw and sources on the colour of what powers the home', Body: bodies.now }],
@@ -31,7 +31,7 @@ export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
 
   const energyTodayWidget = defineWidget<ProOverviewEnergyModel>({
     id: 'energy_today',
-    section: 'energy',
+    section: 'climate',
     title: 'Energy today',
     icon: SolarPanel01Icon,
     sizes: ['s', 'w', 't', 'l'],
@@ -47,7 +47,7 @@ export function energyWidgets(bodies: { now: Body; today: Body; flow: Body }) {
 
   const energyFlowWidget = defineWidget<ProOverviewEnergyModel>({
     id: 'energy_flow',
-    section: 'energy',
+    section: 'climate',
     title: 'Energy flow',
     icon: WorkflowSquare01Icon,
     sizes: ['l'],

@@ -67,7 +67,7 @@ describe('widget styles (WIDGET_DESIGN.md pilot)', () => {
 
   it('the new Thermostat and Scenes widgets replace their placeholders in the right sections', () => {
     expect(WIDGET_BY_ID.get('thermostat')?.section).toBe('climate');
-    expect(WIDGET_BY_ID.get('scenes')?.section).toBe('lights');
+    expect(WIDGET_BY_ID.get('scenes')?.section).toBe('rooms');
   });
 
   it('studio states have forecasts; an empty model is detected', () => {

@@ -16,7 +16,7 @@ describe('Phase 3a/3b widgets', () => {
     expect(SWITCHES_FIXTURE.onCount).toBe(2);
     expect(SWITCHES_FIXTURE.totalPowerWatts).toBe(1285);
     expect(switchesWidget.subtitle?.(SWITCHES_FIXTURE)).toBe('2 of 4 on');
-    expect(switchesWidget.section).toBe('switches');
+    expect(switchesWidget.section).toBe('media');
   });
 
   it('fans: counts and subtitle; lives in Climate', () => {
@@ -46,8 +46,8 @@ describe('Phase 3a/3b widgets', () => {
       overview: { tileOrder: ['weather_hourly', 'fans', 'weather'], tileSizes: { weather_hourly: '2x' }, hiddenTiles: [] }
     };
     const layout = migrateLegacyOverview(config, WIDGET_LAYOUT_INFO, 'desktop', LEGACY_WIDGET_IDS);
-    expect(layout.items.climate?.map((p) => p.i)).toEqual(['weather', 'fans', 'thermostat']); // new widgets join at the end of their section
-    expect(layout.items.rooms?.map((p) => p.i)).toEqual(['areas']);
-    expect(layout.items.climate?.[0].size).toBe('w');
+    expect(layout.items.people?.map((p) => p.i)).toEqual(['weather', 'users', 'alarm']); // new widgets join at the end of their section
+    expect(layout.items.rooms?.map((p) => p.i)).toEqual(['areas', 'lights', 'scenes']);
+    expect(layout.items.people?.[0].size).toBe('w');
   });
 });

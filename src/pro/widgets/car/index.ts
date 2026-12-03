@@ -12,7 +12,7 @@ import { CAR_STATES } from './concepts/states';
 
 export const carWidget = defineWidget<ProCarModel>({
   id: 'car',
-  section: 'people',
+  section: 'media',
   title: 'Car',
   icon: Car01Icon,
   sizes: ['s', 'w', 't', 'l'],

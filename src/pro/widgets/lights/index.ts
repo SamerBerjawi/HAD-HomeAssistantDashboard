@@ -8,7 +8,7 @@ import { useLightsModel } from './useLightsModel';
 
 export const lightsWidget = defineWidget<ProControlDomainModel>({
   id: 'lights',
-  section: 'lights',
+  section: 'rooms',
   title: 'Lighting',
   icon: BulbIcon,
   sizes: ['s', 'w', 't', 'l'],

@@ -11,7 +11,7 @@ export const LOW_VACUUM_BATTERY = 20;
 
 export const vacuumsWidget = defineWidget<ProVacuumsModel>({
   id: 'vacuums',
-  section: 'vacuums',
+  section: 'media',
   title: 'Vacuums',
   icon: CleanIcon,
   sizes: ['s', 'w', 't', 'l'],

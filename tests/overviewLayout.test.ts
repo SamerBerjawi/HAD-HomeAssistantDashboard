@@ -33,11 +33,11 @@ import {
 } from '@/pro/lib/overviewLayout';
 
 const WIDGETS: LayoutWidgetInfo[] = [
-  { id: 'lights', section: 'lights', sizes: ['s', 'w', 'l'], defaultSize: 'w' },
+  { id: 'lights', section: 'security', sizes: ['s', 'w', 'l'], defaultSize: 'w' },
   { id: 'weather', section: 'climate', sizes: ['s', 'w', 't', 'l'], defaultSize: 'w' },
   { id: 'fans', section: 'climate', sizes: ['s', 'w'], defaultSize: 's' },
-  { id: 'energy_now', section: 'energy', sizes: ['w', 'l'], defaultSize: 'l' },
-  { id: 'energy_today', section: 'energy', sizes: ['w', 'l'], defaultSize: 'w' }
+  { id: 'energy_now', section: 'media', sizes: ['w', 'l'], defaultSize: 'l' },
+  { id: 'energy_today', section: 'media', sizes: ['w', 'l'], defaultSize: 'w' }
 ];
 
 const config = (extra: Partial<UserDashboardConfig>): UserDashboardConfig => ({ ...DEFAULT_USER_CONFIG, ...extra });
@@ -77,8 +77,8 @@ describe('overviewLayout', () => {
 
   it('builds defaults per section', () => {
     const layout = buildDefaultDeviceLayout(WIDGETS, 'desktop');
-    // Rooms (the Areas widget) comes first; this test registry has none, so it is empty.
-    expect(layout.sectionOrder.slice(0, 2)).toEqual(['rooms', 'climate']);
+    // At a glance, then Rooms; this test registry has neither, so they are empty.
+    expect(layout.sectionOrder.slice(0, 2)).toEqual(['people', 'rooms']);
     expect(layout.items.climate).toEqual([
       { i: 'weather', x: 0, y: 0, size: 'w' },
       { i: 'fans', x: 2, y: 0, size: 's' }
@@ -89,12 +89,12 @@ describe('overviewLayout', () => {
   it('cleans stored layouts: unknown ids, wrong sections, disallowed sizes, duplicates, new widgets', () => {
     const layout = normalizeDeviceLayout(
       {
-        sectionOrder: ['energy', 'bogus', 'energy'],
+        sectionOrder: ['media', 'bogus', 'media'],
         collapsed: ['climate', 7],
         hidden: ['fans', 'gone'],
         items: {
           climate: [{ i: 'fans', x: 5, y: 0, size: 'l' }, { i: 'lights', x: 0, y: 0, size: 's' }, 'junk'],
-          energy: [
+          media: [
             { i: 'energy_now', x: -1, y: 2.5, size: 'l' },
             { i: 'energy_now', x: 0, y: 0, size: 'w' }
           ]
@@ -104,8 +104,8 @@ describe('overviewLayout', () => {
       'desktop'
     );
     // Rooms was added after this layout was saved: it goes first, like on a new layout.
-    expect(layout.sectionOrder.slice(0, 3)).toEqual(['rooms', 'energy', 'climate']);
-    expect(layout.sectionOrder).toHaveLength(11);
+    expect(layout.sectionOrder.slice(0, 3)).toEqual(['rooms', 'media', 'people']);
+    expect(layout.sectionOrder).toHaveLength(5);
     expect(layout.collapsed).toEqual(['climate']);
     expect(layout.hidden).toEqual(['fans']);
     // fans is hidden, so it has no place; weather was missing → added on a new row (the first).
@@ -113,12 +113,50 @@ describe('overviewLayout', () => {
     // A stored size a widget doesn't allow falls back to its default.
     expect(normalizeDeviceLayout({ items: { climate: [{ i: 'fans', x: 5, y: 0, size: 'l' }] } }, WIDGETS, 'desktop').items.climate?.[0]).toEqual({ i: 'fans', x: 5, y: 0, size: 's' });
     // A bad x/y falls back to 0; the missing energy_today goes on a new row below.
-    expect(layout.items.energy).toEqual([
+    expect(layout.items.media).toEqual([
       { i: 'energy_now', x: 0, y: 0, size: 'l' },
       { i: 'energy_today', x: 0, y: 2, size: 'w' }
     ]);
-    expect(layout.items.lights).toEqual([{ i: 'lights', x: 0, y: 0, size: 'w' }]);
+    expect(layout.items.security).toEqual([{ i: 'lights', x: 0, y: 0, size: 'w' }]);
     expect(normalizeDeviceLayout('nope', WIDGETS, 'phone')).toEqual(buildDefaultDeviceLayout(WIDGETS, 'phone'));
+  });
+
+  it('moves a saved layout out of the sections merged on 2026-12-03, keeping sizes and pinned cards', () => {
+    const widgets: LayoutWidgetInfo[] = [
+      { id: 'areas', section: 'rooms', sizes: ['s', 'w', 'l'], defaultSize: 'w' },
+      { id: 'lights', section: 'rooms', sizes: ['s', 'w', 'l'], defaultSize: 'w' },
+      { id: 'cameras', section: 'security', sizes: ['w', 'l'], defaultSize: 'w' }
+    ];
+    const layout = normalizeDeviceLayout(
+      {
+        sectionOrder: ['lights', 'rooms', 'cameras'],
+        collapsed: ['cameras'],
+        items: {
+          rooms: [{ i: 'areas', x: 0, y: 0, size: 'l' }],
+          lights: [{ i: 'lights', x: 0, y: 0, size: 's' }, { i: 'entity:light.hall', x: 1, y: 0, size: 's' }],
+          cameras: [{ i: 'cameras', x: 0, y: 0, size: 'l' }]
+        },
+        sectionOverrides: { cameras: 'openings' }
+      },
+      widgets,
+      'desktop'
+    );
+    expect(layout.sectionOrder.slice(0, 2)).toEqual(['rooms', 'security']);
+    expect(layout.collapsed).toEqual(['security']);
+    expect(layout.sectionOverrides).toBeUndefined();
+    // The old Lights section's cards follow below Rooms, with their saved sizes.
+    expect(layout.items.rooms).toEqual([
+      { i: 'areas', x: 0, y: 0, size: 'l' },
+      { i: 'lights', x: 0, y: 2, size: 's' },
+      { i: 'entity:light.hall', x: 1, y: 2, size: 's' }
+    ]);
+    expect(layout.items.security).toEqual([{ i: 'cameras', x: 0, y: 0, size: 'l' }]);
+  });
+
+  it('leaves Energy flow off a new Overview', () => {
+    const layout = buildDefaultDeviceLayout([...WIDGETS, { id: 'energy_flow', section: 'climate', sizes: ['l'], defaultSize: 'l' }], 'desktop');
+    expect(layout.hidden).toEqual(['energy_flow']);
+    expect(layout.items.climate?.map((p) => p.i)).toEqual(['weather', 'fans']);
   });
 
   it('migrates the old tile order, sizes, hidden list and section order, mapping merged ids', () => {
@@ -128,24 +166,24 @@ describe('overviewLayout', () => {
         tileSizes: { fans: '2x', power_flow: '2x', weather_hourly: '2x2' } as unknown as Record<string, '1x' | '2x'>,
         hiddenTiles: ['solar_production']
       },
-      preferences: { ...DEFAULT_USER_CONFIG.preferences, proOverviewSectionOrder: ['energy'] } as UserDashboardConfig['preferences']
+      preferences: { ...DEFAULT_USER_CONFIG.preferences, proOverviewSectionOrder: ['media'] } as UserDashboardConfig['preferences']
     });
     const map = { power_flow: 'energy_now', solar_production: 'energy_today', weather_hourly: 'weather' };
     const layout = migrateLegacyOverview(old, WIDGETS, 'tablet', map);
-    expect(layout.sectionOrder.slice(0, 2)).toEqual(['rooms', 'energy']);
+    expect(layout.sectionOrder.slice(0, 2)).toEqual(['rooms', 'media']);
     expect(layout.hidden).toEqual(['energy_today']);
     expect(layout.items.climate).toEqual([
       { i: 'fans', x: 0, y: 0, size: 'w' },
       { i: 'weather', x: 2, y: 0, size: 'l' }
     ]);
-    expect(layout.items.energy?.[0]).toEqual({ i: 'energy_now', x: 0, y: 0, size: 'w' });
+    expect(layout.items.media?.[0]).toEqual({ i: 'energy_now', x: 0, y: 0, size: 'w' });
   });
 
   it('stores each device type on its own and falls back to migration when missing', () => {
     const base = config({});
     const phone = buildDefaultDeviceLayout(WIDGETS, 'phone');
-    const stored = withDeviceLayout(base, 'phone', { ...phone, collapsed: ['energy'] });
-    expect(getDeviceLayout(stored, WIDGETS, 'phone').collapsed).toEqual(['energy']);
+    const stored = withDeviceLayout(base, 'phone', { ...phone, collapsed: ['media'] });
+    expect(getDeviceLayout(stored, WIDGETS, 'phone').collapsed).toEqual(['media']);
     expect(getDeviceLayout(stored, WIDGETS, 'desktop').collapsed).toEqual([]);
     const both = withDeviceLayout(stored, 'desktop', buildDefaultDeviceLayout(WIDGETS, 'desktop'));
     const reset = withoutDeviceLayout(both, 'phone');
@@ -217,7 +255,7 @@ describe('overviewLayout', () => {
     expect(layout.sectionOrder[0]).toBe(created.id);
 
     layout = renameOverviewSection(layout, created.id, 'Morning');
-    layout = moveWidgetToSection(layout, 'lights', 'lights', created.id, 6, WIDGETS);
+    layout = moveWidgetToSection(layout, 'lights', 'security', created.id, 6, WIDGETS);
     layout = pinCardToSection(layout, 'entity:light.hall', created.id, 6);
     layout = setSectionVisibility(layout, created.id, 'tab_only');
     layout = updateOverviewHeader(layout, { showAttentionPills: false, defaultTab: created.id });
@@ -225,7 +263,7 @@ describe('overviewLayout', () => {
     const normalized = normalizeDeviceLayout(layout, WIDGETS, 'desktop');
     expect(normalized.customSections).toEqual([{ id: created.id, title: 'Morning' }]);
     expect(normalized.items[created.id]?.map((p) => p.i)).toEqual(['lights', 'entity:light.hall']);
-    expect(normalized.items.lights).toBeUndefined();
+    expect(normalized.items.security).toBeUndefined();
     expect(allPinnedCardIds(normalized)).toEqual(['entity:light.hall']);
     expect(sectionVisibilityOf(normalized, created.id)).toBe('tab_only');
     expect(normalized.header).toEqual({ showAttentionPills: false, defaultTab: created.id });
@@ -236,7 +274,7 @@ describe('overviewLayout', () => {
     const deleted = deleteOverviewSection(removedPin, created.id, WIDGETS, 6);
     expect(deleted.customSections).toBeUndefined();
     expect(deleted.items[created.id]).toBeUndefined();
-    expect(deleted.items.lights?.map((p) => p.i)).toEqual(['lights']);
+    expect(deleted.items.security?.map((p) => p.i)).toEqual(['lights']);
   });
 
   it('normalizes sectionRules and cardRules, cleans deleted sections, and omits empty maps', () => {

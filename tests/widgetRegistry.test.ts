@@ -27,8 +27,9 @@ describe('widget registry', () => {
 
   it('gives every registered widget a default place', () => {
     const layout = normalizeDeviceLayout(undefined, WIDGET_LAYOUT_INFO, 'phone');
-    const placed = Object.values(layout.items).flat().map((p) => p?.i);
+    const placed = [...Object.values(layout.items).flat().map((p) => p?.i), ...layout.hidden];
     for (const w of WIDGETS) expect(placed).toContain(w.id);
+    expect(layout.hidden).toEqual(['energy_flow']);
   });
 
   it('lights: fixture and subtitle', () => {

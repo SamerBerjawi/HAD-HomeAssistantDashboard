@@ -28,27 +28,28 @@ import { layoutInfoOf, type WidgetDefinition } from './types';
 type AnyWidget = WidgetDefinition<never>;
 const asAny = <M>(w: WidgetDefinition<M>) => w as unknown as AnyWidget;
 
+// Registry order is the default order inside each section (overviewSections.ts).
 export const WIDGETS: readonly AnyWidget[] = [
-  asAny(weatherWidget),
-  asAny(areasWidget),
-  asAny(thermostatWidget),
-  asAny(fansWidget),
   asAny(presenceWidget),
-  asAny(carWidget),
+  asAny(weatherWidget),
+  asAny(alarmWidget),
+  asAny(areasWidget),
   asAny(lightsWidget),
   asAny(scenesWidget),
-  asAny(switchesWidget),
+  asAny(thermostatWidget),
+  asAny(fansWidget),
   asAny(energyNowWidget),
   asAny(energyTodayWidget),
   asAny(energyFlowWidget),
-  asAny(alarmWidget),
   asAny(locksWidget),
-  asAny(motionWidget),
-  asAny(safetyWidget),
-  asAny(camerasWidget),
   asAny(openingsWidget),
+  asAny(safetyWidget),
+  asAny(motionWidget),
+  asAny(camerasWidget),
   asAny(mediaWidget),
-  asAny(vacuumsWidget)
+  asAny(vacuumsWidget),
+  asAny(carWidget),
+  asAny(switchesWidget)
 ];
 
 export const WIDGET_BY_ID: ReadonlyMap<string, AnyWidget> = new Map(WIDGETS.map((w) => [w.id, w]));

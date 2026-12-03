@@ -13,7 +13,7 @@ function useSwitchesModel(): ProControlDomainModel {
 
 export const switchesWidget = defineWidget<ProControlDomainModel>({
   id: 'switches',
-  section: 'switches',
+  section: 'media',
   title: 'Switches',
   icon: PlugSocketIcon,
   sizes: ['s', 'w', 't', 'l'],

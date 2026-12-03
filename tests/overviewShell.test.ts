@@ -4,9 +4,9 @@ import { buildAttentionPills, buildShellTabs, resolveShellTab, resolveShellTabId
 import { WIDGET_BY_ID } from '@/pro/widgets/registry';
 
 const sections = [
-  { section: 'lights' as const, items: [{ i: 'lights' }] },
+  { section: 'rooms' as const, items: [{ i: 'lights' }] },
   { section: 'security' as const, items: [{ i: 'alarm' }, { i: 'locks' }, { i: 'motion' }] },
-  { section: 'openings' as const, items: [{ i: 'openings' }] }
+  { section: 'media' as const, items: [{ i: 'openings' }] }
 ];
 const status: Record<string, WidgetStatus> = {
   lights: { count: 8, attention: null },
@@ -21,13 +21,13 @@ describe('Overview shell: tabs', () => {
     const tabs = buildShellTabs(sections, status);
     expect(tabs.map((t) => [t.id, t.label, t.count, t.tone])).toEqual([
       ['all', 'All', 0, null],
-      ['lights', 'Lights', 8, null],
+      ['rooms', 'Rooms & lights', 8, null],
       ['security', 'Security', 3, 'danger'],
-      ['openings', 'Doors & windows', 1, 'warning']
+      ['media', 'Home & devices', 1, 'warning']
     ]);
   });
   it('a widget that has not reported yet counts as nothing', () => {
-    expect(buildShellTabs(sections, {})[1]).toEqual({ id: 'lights', label: 'Lights', count: 0, tone: null });
+    expect(buildShellTabs(sections, {})[1]).toEqual({ id: 'rooms', label: 'Rooms & lights', count: 0, tone: null });
   });
   it('falls back to All when the asked tab is not on the page', () => {
     const tabs = buildShellTabs(sections, status);

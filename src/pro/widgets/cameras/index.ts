@@ -8,7 +8,7 @@ import { useCamerasModel } from './useCamerasModel';
 
 export const camerasWidget = defineWidget<ProOverviewCamerasModel>({
   id: 'cameras',
-  section: 'cameras',
+  section: 'security',
   title: 'Cameras',
   icon: Video01Icon,
   sizes: ['s', 'w', 'l'],

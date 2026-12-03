@@ -15,7 +15,7 @@ function useScenesModel(): ProScenesModel {
 
 export const scenesWidget = defineWidget<ProScenesModel>({
   id: 'scenes',
-  section: 'lights',
+  section: 'rooms',
   title: 'Scenes',
   icon: PaintBoardIcon,
   sizes: ['s', 'w', 't', 'l'],

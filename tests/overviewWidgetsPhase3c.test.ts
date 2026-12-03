@@ -70,11 +70,11 @@ describe('Phase 3c widgets', () => {
   });
 
   it('registers every 3c widget in its section', () => {
-    expect(WIDGET_BY_ID.get('alarm')?.section).toBe('security');
+    expect(WIDGET_BY_ID.get('alarm')?.section).toBe('people');
     expect(WIDGET_BY_ID.get('motion')?.section).toBe('security');
     expect(WIDGET_BY_ID.get('safety')?.section).toBe('security');
-    expect(WIDGET_BY_ID.get('cameras')?.section).toBe('cameras');
-    expect(WIDGET_BY_ID.get('openings')?.section).toBe('openings');
+    expect(WIDGET_BY_ID.get('cameras')?.section).toBe('security');
+    expect(WIDGET_BY_ID.get('openings')?.section).toBe('security');
   });
 
   it('migrates doors/windows and leak/smoke to the merged widgets', () => {
@@ -86,7 +86,7 @@ describe('Phase 3c widgets', () => {
     );
     // Windows was still visible, so Openings stays; both Safety sources were hidden.
     expect(layout.hidden).toEqual(['safety']);
-    expect(layout.items.openings).toEqual([{ i: 'openings', x: 0, y: 0, size: 'w' }]);
-    expect(layout.items.security?.map((p) => p.i)).toEqual(['alarm', 'locks', 'motion']);
+    expect(layout.items.security?.[0]).toEqual({ i: 'openings', x: 0, y: 0, size: 'w' });
+    expect(layout.items.security?.map((p) => p.i)).toEqual(['openings', 'locks', 'motion', 'cameras']);
   });
 });

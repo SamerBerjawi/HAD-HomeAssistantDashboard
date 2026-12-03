@@ -8,7 +8,7 @@ import { useAlarmModel } from './useAlarmModel';
 
 export const alarmWidget = defineWidget<ProOverviewAlarmModel>({
   id: 'alarm',
-  section: 'security',
+  section: 'people',
   title: 'Alarm',
   icon: Shield01Icon,
   sizes: ['s', 'w', 't', 'l'],

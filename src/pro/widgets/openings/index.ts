@@ -9,7 +9,7 @@ import { defineWidget } from '../types';
 /** Doors and windows in one widget (replaces the old `doors` and `windows`). */
 export const openingsWidget = defineWidget<SensorGroupModel>({
   id: 'openings',
-  section: 'openings',
+  section: 'security',
   title: 'Doors & windows',
   icon: DoorIcon,
   sizes: ['s', 'w', 't', 'l'],

@@ -9,8 +9,8 @@ const climate = (id: string, state: string, attributes: Record<string, unknown> 
 const pos = (ps: readonly LayoutPlacement[]) => Object.fromEntries(ps.map((p) => [p.i, [p.x, p.y]]));
 
 describe('Rooms section', () => {
-  it('comes first and has the Climate tab icon', () => {
-    expect(DEFAULT_OVERVIEW_SECTION_ORDER[0]).toBe('rooms');
+  it('comes right after At a glance and has the Climate tab icon', () => {
+    expect(DEFAULT_OVERVIEW_SECTION_ORDER.slice(0, 2)).toEqual(['people', 'rooms']);
     expect(sectionTab('rooms')).toBe('climate');
   });
 

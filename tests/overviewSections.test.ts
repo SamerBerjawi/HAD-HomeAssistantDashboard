@@ -12,6 +12,6 @@ describe('overviewSections', () => {
     for (const w of WIDGETS) expect(DEFAULT_OVERVIEW_SECTION_ORDER).toContain(w.section);
     expect(sectionTab('people')).toBe('security');
     expect(sectionTab('rooms')).toBe('climate');
-    expect(sectionTab('lights')).toBe('lights');
+    expect(sectionTab('media')).toBe('media');
   });
 });

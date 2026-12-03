@@ -15,8 +15,8 @@ import {
 const W: LayoutWidgetInfo[] = [
   { id: 'weather', section: 'climate', sizes: ['s', 'w', 'l'], defaultSize: 'w' },
   { id: 'fans', section: 'climate', sizes: ['s'], defaultSize: 's' },
-  { id: 'lights', section: 'lights', sizes: ['s', 'w'], defaultSize: 'w' },
-  { id: 'energy_now', section: 'energy', sizes: ['l'], defaultSize: 'l' }
+  { id: 'lights', section: 'security', sizes: ['s', 'w'], defaultSize: 'w' },
+  { id: 'energy_now', section: 'media', sizes: ['l'], defaultSize: 'l' }
 ];
 const byId = new Map(W.map((w) => [w.id, w]));
 
@@ -38,17 +38,17 @@ describe('overview layout edit operations', () => {
 
   it('moves sections past the next visible one and toggles collapse', () => {
     const base = buildDefaultDeviceLayout(W, 'desktop');
-    expect(visibleSections(base).map((s) => s.section)).toEqual(['climate', 'lights', 'energy']);
-    const moved = moveSection(base, 'energy', -1);
-    expect(visibleSections(moved).map((s) => s.section)).toEqual(['climate', 'energy', 'lights']);
+    expect(visibleSections(base).map((s) => s.section)).toEqual(['climate', 'security', 'media']);
+    const moved = moveSection(base, 'media', -1);
+    expect(visibleSections(moved).map((s) => s.section)).toEqual(['climate', 'media', 'security']);
     expect(moveSection(base, 'climate', -1)).toBe(base);
-    expect(toggleSectionCollapsed(toggleSectionCollapsed(base, 'lights'), 'lights').collapsed).toEqual([]);
+    expect(toggleSectionCollapsed(toggleSectionCollapsed(base, 'security'), 'security').collapsed).toEqual([]);
   });
 
   it('spans only the columns a section needs (min 2)', () => {
     const base = buildDefaultDeviceLayout(W, 'desktop');
     expect(sectionSpan(base.items.climate!, 6)).toBe(3);
-    expect(sectionSpan(base.items.lights!, 6)).toBe(2);
+    expect(sectionSpan(base.items.security!, 6)).toBe(2);
     expect(sectionSpan([{ i: 'x', x: 0, y: 0, size: 's' }], 6)).toBe(2);
   });
 

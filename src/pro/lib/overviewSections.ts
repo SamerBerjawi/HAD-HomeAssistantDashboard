@@ -6,40 +6,33 @@
 import type { OverviewTabId } from './overviewTabs';
 
 /**
- * Sections follow the tabs, plus People (presence has no tab of its own; audit P3, 2026-11-19)
- * and Rooms (the Areas widget, owner 2026-11-20: rooms are the starting point, first by default).
+ * Five sections, each about one desktop row (owner, 2026-12-03; was 11): what you check first, then
+ * what you tap daily, then household status. Ids are older tab ids kept so saved layouts still match;
+ * the sections they absorbed are in RETIRED_OVERVIEW_SECTIONS.
  */
-export type OverviewSectionId = Exclude<OverviewTabId, 'all'> | 'people' | 'rooms';
+export type OverviewSectionId = 'people' | 'rooms' | 'climate' | 'security' | 'media';
 
 /** The old tab id a section borrows its icon from (People: Security, Rooms: Climate). */
 export function sectionTab(id: OverviewSectionId): Exclude<OverviewTabId, 'all'> {
   return id === 'people' ? 'security' : id === 'rooms' ? 'climate' : id;
 }
 
-export const DEFAULT_OVERVIEW_SECTION_ORDER: readonly OverviewSectionId[] = [
-  'rooms',
-  'climate',
-  'people',
-  'lights',
-  'switches',
-  'energy',
-  'security',
-  'cameras',
-  'openings',
-  'media',
-  'vacuums'
-];
+export const DEFAULT_OVERVIEW_SECTION_ORDER: readonly OverviewSectionId[] = ['people', 'rooms', 'climate', 'security', 'media'];
 
 export const OVERVIEW_SECTION_LABELS: Record<OverviewSectionId, string> = {
-  lights: 'Lights',
-  switches: 'Switches',
-  energy: 'Energy',
+  people: 'At a glance',
+  rooms: 'Rooms & lights',
+  climate: 'Climate & energy',
   security: 'Security',
-  cameras: 'Cameras',
-  climate: 'Climate',
-  openings: 'Doors & windows',
-  media: 'Media',
-  vacuums: 'Vacuums',
-  people: 'People',
-  rooms: 'Rooms'
+  media: 'Home & devices'
+};
+
+/** Section ids merged away on 2026-12-03 and where a saved layout's cards in them now go. */
+export const RETIRED_OVERVIEW_SECTIONS: Readonly<Record<string, OverviewSectionId>> = {
+  lights: 'rooms',
+  energy: 'climate',
+  cameras: 'security',
+  openings: 'security',
+  switches: 'media',
+  vacuums: 'media'
 };
