@@ -163,8 +163,9 @@ function Host({room,page,widget,domain,hass,config,portal}:{room:boolean;page?:P
 const font=new FontFace('Plus Jakarta Sans Variable','url('+fontUrl+')',{weight:'200 800'});
 document.fonts.add(font);
 void font.load().catch(()=>{});
+// The Overview page nests its own .pro root; its page background would cover HA's, so cards stay transparent.
 const sheet=new CSSStyleSheet();
-sheet.replaceSync(styles.replaceAll(':root',':host')+'\n'+mapStyles+'\n'+roomStyles+'\n:host{display:block;height:100%;min-width:0}.ahc-mount{height:100%;min-height:0;background:transparent}');
+sheet.replaceSync(styles.replaceAll(':root',':host')+'\n'+mapStyles+'\n'+roomStyles+'\n:host{display:block;height:100%;min-width:0}.ahc-mount{height:100%;min-height:0;background:transparent}.ahc-mount .pro{background:transparent}');
 // @property only registers from document styles, not shadow roots; without it Tailwind's translate,
 // shadow and ring utilities resolve to nothing inside the cards.
 const properties=new CSSStyleSheet();
