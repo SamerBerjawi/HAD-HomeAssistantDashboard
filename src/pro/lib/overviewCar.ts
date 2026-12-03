@@ -34,6 +34,8 @@ export interface ProCarModel {
   gear: string | null;
   locked: boolean;
   windowsClosed: boolean;
+  /** Open windows by name ("Driver", "Rear passenger"), when the car says which. */
+  openWindows: string[];
   location: { place: string; isHome: boolean; lat: number | null; lon: number | null; sinceText: string | null };
   cabinTemp: number | null;
   outdoorTemp: number | null;
@@ -136,7 +138,7 @@ export function buildCarModel(c: CarEvMetrics | null, name = 'Car', opts: { pack
     if (/triggered/i.test(c.alarmStatus)) alerts.push({ id: 'alarm', text: 'Car alarm!', tone: 'danger' });
     if (soc !== null && soc < 15 && !charging) alerts.push({ id: 'battery', text: `Battery low · ${soc}%`, tone: soc < 8 ? 'danger' : 'warning' });
     if (c.hasTirePressure && c.tirePressure?.status && !/normal|ok/i.test(c.tirePressure.status)) alerts.push({ id: 'tyres', text: 'Check tyres', tone: 'warning' });
-    if (!c.windowsClosed && mode !== 'driving') alerts.push({ id: 'window', text: 'Window open', tone: 'warning' });
+    if (!c.windowsClosed && mode !== 'driving') alerts.push({ id: 'window', text: windowsText(c.openWindows ?? []), tone: 'warning' });
     if (!c.doorsLocked && mode !== 'driving' && mode !== 'on' && !c.isAtHome) alerts.push({ id: 'unlocked', text: 'Unlocked, away', tone: 'danger' });
     if (c.indicatorsStatus && !/normal|ok|none|unavailable/i.test(c.indicatorsStatus)) alerts.push({ id: 'service', text: c.indicatorsStatus, tone: 'warning' });
   }
@@ -163,6 +165,7 @@ export function buildCarModel(c: CarEvMetrics | null, name = 'Car', opts: { pack
     gear,
     locked: Boolean(c?.doorsLocked),
     windowsClosed: c?.windowsClosed ?? true,
+    openWindows: c?.openWindows ?? [],
     location: {
       place: c ? (c.isAtHome ? 'Home' : c.locationZone && !/^away$/i.test(c.locationZone) ? c.locationZone.replace(/^In\s+|\s+Zone$/gi, '') : 'Away') : 'Unknown',
       isHome: Boolean(c?.isAtHome),
@@ -198,7 +201,7 @@ export function carLine(m: ProCarModel, short = false): string {
       return [
         m.cabinTemp !== null ? `Cabin ${Math.round(m.cabinTemp)}${m.tempUnit}` : null,
         m.targetCabinTemp !== null ? `to ${Math.round(m.targetCabinTemp)}${m.tempUnit}` : null,
-        m.climateMinutesLeft !== null ? `${m.climateMinutesLeft} min left` : null
+        m.climateMinutesLeft !== null ? `${durationText(m.climateMinutesLeft)} left` : null
       ]
         .filter(Boolean)
         .join(' · ');
@@ -225,9 +228,22 @@ function carLineShort(m: ProCarModel): string {
   }
 }
 
+/** "Driver window open", "2 windows open", or "Window open" when the car doesn't say which. */
+export function windowsText(open: string[]): string {
+  if (open.length === 1) return `${open[0]} window open`;
+  return open.length > 1 ? `${open.length} windows open` : 'Window open';
+}
+
+/** Minutes, possibly fractional (14.5), as "14 min 30 sec", "1 h 5 min". */
 export function durationText(min: number): string {
-  if (min < 60) return `${min} min`;
-  const h = Math.floor(min / 60);
-  const r = min % 60;
+  if (min < 60) {
+    const total = Math.round(min * 60);
+    const m = Math.floor(total / 60);
+    const sec = total % 60;
+    return m === 0 ? `${sec} sec` : sec ? `${m} min ${sec} sec` : `${m} min`;
+  }
+  const rounded = Math.round(min);
+  const h = Math.floor(rounded / 60);
+  const r = rounded % 60;
   return r ? `${h} h ${r} min` : `${h} h`;
 }

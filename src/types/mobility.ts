@@ -51,6 +51,7 @@ export interface CarEvMetrics {
   doorsLocked: boolean;            // sensor.fordpass_*_doorlock / lock.fordpass_*_doorlock
   doorLockStatus: string;          // sensor.fordpass_*_doorlock ("Locked", "Unlocked")
   windowsClosed: boolean;          // sensor.fordpass_*_windowposition
+  openWindows?: string[];          // its per-window attributes, e.g. ["Driver", "Rear passenger"]
   windowPositionStatus: string;    // sensor.fordpass_*_windowposition ("Closed", "Open", "Vented")
   alarmStatus: string;             // sensor.fordpass_*_alarm ("Armed", "Disarmed", "Triggered")
   indicatorsStatus: string;        // sensor.fordpass_*_indicators ("Normal", "Check Engine", etc.)

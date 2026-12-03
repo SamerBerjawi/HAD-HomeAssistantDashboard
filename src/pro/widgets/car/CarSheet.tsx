@@ -124,7 +124,7 @@ export default function CarSheet({ model: m, onClose }: WidgetSheetProps<ProCarM
           ) : null}
           <SheetSection title="Car">
             <SheetRow icon={m.locked ? SquareLock02Icon : SquareUnlock02Icon} tone={m.locked ? 'success' : 'warning'} title="Doors" trailing={value(m.locked ? 'Locked' : 'Unlocked')} />
-            <SheetRow icon={Car01Icon} tone={m.windowsClosed ? 'default' : 'warning'} title="Windows" trailing={value(m.windowsClosed ? 'Closed' : 'Open')} />
+            <SheetRow icon={Car01Icon} tone={m.windowsClosed ? 'default' : 'warning'} title="Windows" trailing={value(m.windowsClosed ? 'Closed' : m.openWindows.length ? m.openWindows.join(', ') : 'Open')} />
             {m.cabinTemp !== null ? (
               <SheetRow
                 icon={ThermometerWarmIcon}

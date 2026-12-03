@@ -8,6 +8,25 @@ import type { HAZone } from '../../types';
 import { findEntity as findEntityIn, fordpassVin, parseNum, parseNumOptional, resolveZone } from './entityLookup';
 import { generateSpeedTimeseries, type SpeedPoint } from './speedHistory';
 
+/**
+ * Which windows are open, from FordPass's `windowposition` attributes (one per window, e.g.
+ * `RearDriver: { doubleRange: { lowerBound: 0, upperBound: 0 } }`; open when upperBound > 0, or a
+ * plain "Open"/"Vented" string). Returns readable names ("Driver", "Rear passenger"); null when
+ * the entity has no per-window attributes, so the caller falls back to its state.
+ */
+export function openWindowsOf(entity: { attributes?: Record<string, unknown> } | null | undefined): string[] | null {
+  let seen = false;
+  const open: string[] = [];
+  for (const [k, v] of Object.entries(entity?.attributes ?? {})) {
+    const range = v && typeof v === 'object' ? (v as { doubleRange?: { upperBound?: unknown } }).doubleRange : undefined;
+    const isOpen = range ? Number(range.upperBound) > 0 : typeof v === 'string' && /driver|passenger/i.test(k) ? /open|vent|ajar/i.test(v) && !/closed/i.test(v) : null;
+    if (isOpen === null) continue;
+    seen = true;
+    if (isOpen) open.push(k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()));
+  }
+  return seen ? open : null;
+}
+
 export interface CarMetricsInput {
   states: Record<string, any>;
   resolvedZones: HAZone[];
@@ -130,6 +149,7 @@ export function deriveCarMetrics(input: CarMetricsInput): CarEvMetrics {
     '_windowposition',
     '_windows'
   ]);
+  const openWindows = openWindowsOf(windowEntity);
 
   const odoEntity = findEntity(states, 'sensor', [
     `sensor.fordpass_${vin}_odometer`,
@@ -454,7 +474,8 @@ export function deriveCarMetrics(input: CarMetricsInput): CarEvMetrics {
 
     doorsLocked,
     doorLockStatus: String(doorLockSensor?.state || (doorsLocked ? 'Locked' : 'Unlocked')),
-    windowsClosed: windowEntity ? (windowEntity.state === 'closed' || windowEntity.state === 'off') : true,
+    windowsClosed: openWindows ? openWindows.length === 0 : windowEntity ? /^(closed|off)$/i.test(String(windowEntity.state)) : true,
+    openWindows: openWindows ?? [],
     windowPositionStatus: String(windowEntity?.state || 'Closed'),
     alarmStatus: String(alarmEntity?.state || 'Armed (Perimeter Active)'),
     indicatorsStatus: String(indicatorsEntity?.state || 'Normal (All Systems OK)'),

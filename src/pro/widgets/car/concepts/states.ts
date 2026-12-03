@@ -23,6 +23,7 @@ function car(over: Partial<ProCarModel>): ProCarModel {
     gear: 'P',
     locked: true,
     windowsClosed: true,
+    openWindows: [],
     location: { place: 'Home', isHome: true, lat: HOME.lat, lon: HOME.lon, sinceText: 'since 18:40' },
     cabinTemp: 17,
     outdoorTemp: 9,

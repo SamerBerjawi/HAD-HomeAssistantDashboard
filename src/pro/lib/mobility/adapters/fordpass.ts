@@ -40,7 +40,12 @@ function chargeState(plugged: boolean, s: string): ChargeState {
 function openings(s: HAState | null, fallback: Opening): { what: Opening; where: string }[] {
   if (!s) return [];
   return Object.entries(s.attributes ?? {})
-    .filter(([k, v]) => typeof v === 'string' && !/friendly|icon|unit|attribution|device_class/i.test(k) && /open|ajar/i.test(v) && !/closed/i.test(v))
+    .filter(([k, v]) => {
+      // windowposition gives `{ doubleRange: { lowerBound, upperBound } }` per window: open when upperBound > 0.
+      const range = v && typeof v === 'object' ? (v as { doubleRange?: { upperBound?: unknown } }).doubleRange : undefined;
+      if (range) return Number(range.upperBound) > 0;
+      return typeof v === 'string' && !/friendly|icon|unit|attribution|device_class/i.test(k) && /open|ajar/i.test(v) && !/closed/i.test(v);
+    })
     .map(([k]) => {
       const what: Opening = /hood|bonnet/i.test(k) ? 'bonnet' : /tailgate|trunk|boot|liftgate|frunk/i.test(k) ? 'boot' : fallback;
       return { what, where: what === fallback ? words(k) : '' };
