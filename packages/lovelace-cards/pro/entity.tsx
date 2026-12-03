@@ -14,6 +14,8 @@ import FanBreeze from '../../../src/pro/areas/tiles/fan/FanBreeze';
 import { AmbientSwitch } from '../../../src/pro/areas/tiles/ambient/AmbientPower';
 import { AmbientScene } from '../../../src/pro/areas/tiles/ambient/AmbientScene';
 import { lookupMediaArtwork, subscribeArtwork } from '../../../src/pro/lib/media/artworkFallback';
+import { withLinkedInputs } from '../../../src/pro/lib/media/inputLinks';
+import { useMediaPreferences } from '../../../src/pro/hooks/useMediaPreferences';
 import { applyEntityCustomization, buildAreaTiles } from '../../../src/pro/areas/ha/haRoomTiles';
 import { deviceClass, num, OPENING_CLASSES, toTileModel } from '../../../src/pro/areas/ha/haTileModels';
 import { tileActionCalls, type HaCall } from '../../../src/pro/areas/ha/haTileActions';
@@ -43,7 +45,10 @@ function observeSelection(notify:() => void) {
 
 export function EntityCard({entity, domain, title, size, confirm_action, display_role}: EntityOptions & {entity?:string; domain:string; title?:string; size?:string}) {
   const {store,hass,report} = useRuntime();
-  const selected = entity && store.resolvedEntities[entity];
+  const links = useMediaPreferences();
+  const found = entity && store.resolvedEntities[entity];
+  // A TV on a linked input shows the player behind it (Media settings).
+  const selected = found && domain === 'media_player' ? withLinkedInputs([found], (id) => store.resolvedEntities[id], links)[0] : found;
   const opening = domain === 'binary_sensor' && selected && OPENING_CLASSES.has(deviceClass(selected) ?? '');
   const history = useOpeningHistory(hass, opening ? entity : undefined);
   const [cameraLive, setCameraLive] = useState(false);

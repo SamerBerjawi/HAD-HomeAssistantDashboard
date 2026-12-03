@@ -6,8 +6,10 @@ import {
   extractYouTubeId,
   lookupMediaArtwork,
   peekFallbackArtwork,
+  setYouTubeApiKey,
   youtubeThumbnailUrl,
 } from '../src/pro/lib/media/artworkFallback';
+import { withLinkedInputs } from '../src/pro/lib/media/inputLinks';
 
 describe('media artwork fallback', () => {
   beforeEach(() => {
@@ -17,6 +19,7 @@ describe('media artwork fallback', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     clearArtworkCache();
+    setYouTubeApiKey(null);
   });
 
   it('extracts YouTube video IDs from URLs and YouTube app IDs', () => {
@@ -84,8 +87,8 @@ describe('media artwork fallback', () => {
     });
     vi.stubGlobal('fetch', fetchMock);
 
-    // YouTube without video ID does not hit iTunes/TVMaze
-    const ytAttrs = { app_id: 'com.google.ios.youtube', app_name: 'YouTube', media_title: 'XPENG L05 FIRST Drive', media_artist: 'EV.com' };
+    // YouTube without video ID or API key does not search by title; it only asks the App Store for the app icon.
+    const ytAttrs = { app_name: 'YouTube', media_title: 'XPENG L05 FIRST Drive', media_artist: 'EV.com' };
     expect(await lookupMediaArtwork(ytAttrs)).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(peekFallbackArtwork(ytAttrs)?.src).toContain('data:image/svg+xml');
@@ -105,5 +108,46 @@ describe('media artwork fallback', () => {
       src: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
       hue: 0,
     });
+  });
+
+  it('uses the App Store icon for an app that sends nothing else (Netflix on Apple TV)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ results: [{ artworkUrl512: 'https://is1-ssl.mzstatic.com/netflix/512x512bb.jpg' }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const attrs = { app_id: 'com.netflix.Netflix', app_name: 'Netflix' };
+    expect(peekFallbackArtwork(attrs)?.src).toContain('data:image/svg+xml');
+    expect(await lookupMediaArtwork(attrs)).toBe('https://is1-ssl.mzstatic.com/netflix/512x512bb.jpg');
+    expect(String(fetchMock.mock.calls[0][0])).toContain('itunes.apple.com/lookup?bundleId=com.netflix.Netflix');
+    expect(peekFallbackArtwork(attrs)).toEqual({ src: 'https://is1-ssl.mzstatic.com/netflix/512x512bb.jpg', hue: 0 });
+  });
+
+  it('finds a YouTube thumbnail by title and channel once a key is set', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ items: [{ snippet: { title: 'XPENG L05 FIRST Drive: Another GLOBAL model', thumbnails: { high: { url: 'https://i.ytimg.com/vi/abc/hqdefault.jpg' } } } }] }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    setYouTubeApiKey('test-key');
+    // The channel uses U+2024 (one dot leader), as Apple TV reports it.
+    const attrs = { app_id: 'com.google.ios.youtube', app_name: 'YouTube', media_title: 'XPENG L05 FIRST Drive: Another GLOBAL model', media_artist: 'EV\u2024com' };
+    expect(await lookupMediaArtwork(attrs)).toBe('https://i.ytimg.com/vi/abc/hqdefault.jpg');
+    const url = new URL(String(fetchMock.mock.calls[0][0]));
+    expect(url.hostname).toBe('www.googleapis.com');
+    expect(url.searchParams.get('q')).toBe('XPENG L05 FIRST Drive: Another GLOBAL model EV.com');
+    expect(peekFallbackArtwork(attrs)?.src).toBe('https://i.ytimg.com/vi/abc/hqdefault.jpg');
+  });
+
+  it('shows what a TV input plays: the linked player replaces the TV\'s input icon', () => {
+    const tv = { entity_id: 'media_player.lg', state: 'on', attributes: { source: 'HDMI 2', app_id: 'com.webos.app.hdmi2', entity_picture: '/api/media_player_proxy/lg', device_class: 'tv' } };
+    const atv = { entity_id: 'media_player.apple_tv', state: 'playing', attributes: { app_id: 'com.netflix.Netflix', app_name: 'Netflix', media_title: 'Severance' } };
+    const byId = (id: string) => ({ [tv.entity_id]: tv, [atv.entity_id]: atv })[id];
+    const links = { 'media_player.lg': { 'HDMI 2': 'media_player.apple_tv' } };
+    const [linked] = withLinkedInputs([tv], byId, links);
+    expect(linked.state).toBe('playing');
+    expect(linked.attributes).toEqual({ source: 'HDMI 2', device_class: 'tv', app_id: 'com.netflix.Netflix', app_name: 'Netflix', media_title: 'Severance' });
+    // Another input, an idle player or no links: unchanged (the same list).
+    const list = [tv];
+    expect(withLinkedInputs(list, byId, { 'media_player.lg': { 'HDMI 1': 'media_player.apple_tv' } })).toBe(list);
+    expect(withLinkedInputs(list, (id) => (id === atv.entity_id ? { ...atv, state: 'idle' } : byId(id)), links)).toBe(list);
+    expect(withLinkedInputs(list, byId, undefined)).toBe(list);
   });
 });

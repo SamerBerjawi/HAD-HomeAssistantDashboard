@@ -2,7 +2,9 @@
  * No-key automatic media artwork fallback for players missing `entity_picture`:
  * 1. Direct YouTube thumbnails when `media_content_id` or `media_url` holds a video ID.
  * 2. TVMaze / iTunes Search lookups for movies, TV shows, music, and podcasts (cached).
- * 3. Clean streaming-app brand artwork when only `app_id` / `app_name` / `source` is known.
+ * 3. YouTube without a video ID: a YouTube Data API search by title and channel, once the user set a key.
+ * 4. The app's own App Store icon from its `app_id` (Apple TV gives Netflix and most video apps nothing else).
+ * 5. Clean streaming-app brand artwork when only `app_id` / `app_name` / `source` is known.
  */
 
 const CACHE_KEY = 'had.pro.media.artcache';
@@ -11,6 +13,14 @@ const TIMEOUT_MS = 5_000;
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+// An app bundle id (com.netflix.Netflix); LG/Android ids look the same and just find nothing.
+const BUNDLE_ID_RE = /^[A-Za-z0-9-]+(\.[A-Za-z0-9_-]+)+$/;
+
+let youtubeApiKey: string | null = null;
+/** The user's YouTube Data API key (Media settings); without one, YouTube shows the app icon. */
+export function setYouTubeApiKey(key: unknown) {
+  youtubeApiKey = str(key);
+}
 
 interface BrandSpec {
   id: string;
@@ -146,6 +156,25 @@ export function artworkQueryKey(attrs: Record<string, unknown>): string | null {
   return querySpec(attrs)?.key ?? null;
 }
 
+/** Remote lookups for a player, best first; each result is cached under its key. */
+function lookupsFor(attrs: Record<string, unknown>): { key: string; run: () => Promise<string | null> }[] {
+  if (hasExplicitPicture(attrs) || youtubeThumbnailUrl(attrs)) return [];
+  const list: { key: string; run: () => Promise<string | null> }[] = [];
+  const title = str(attrs.media_title);
+  const apiKey = youtubeApiKey;
+  if (isYouTubeApp(attrs)) {
+    // NFKC turns lookalike characters back into plain ones ("EV․com" uses U+2024, not a full stop).
+    const channel = str(attrs.media_artist)?.normalize('NFKC') ?? null;
+    if (title && apiKey) list.push({ key: `yt:${title.toLowerCase()}|${channel?.toLowerCase() ?? ''}`, run: () => fetchYouTube(title, channel, apiKey) });
+  } else {
+    const spec = querySpec(attrs);
+    if (spec) list.push({ key: spec.key, run: () => lookupByTitle(spec) });
+  }
+  const appId = str(attrs.app_id);
+  if (appId && BUNDLE_ID_RE.test(appId)) list.push({ key: `app:${appId}`, run: () => fetchAppIcon(appId) });
+  return list;
+}
+
 const lookupCache = new Map<string, string | null>();
 const pendingLookups = new Map<string, Promise<string | null>>();
 const listeners = new Set<() => void>();
@@ -210,10 +239,9 @@ export function peekFallbackArtwork(attrs: Record<string, unknown>): { src: stri
   if (yt) return { src: yt, hue: 0 };
 
   hydrateCache();
-  const key = artworkQueryKey(attrs);
-  if (key) {
+  for (const { key } of lookupsFor(attrs)) {
     const hit = lookupCache.get(key);
-    if (typeof hit === 'string' && hit) return { src: hit };
+    if (typeof hit === 'string' && hit) return key.startsWith('app:') ? { src: hit, hue: appBrandArtwork(attrs)?.hue } : { src: hit };
   }
 
   return appBrandArtwork(attrs);
@@ -267,36 +295,67 @@ async function fetchItunes(term: string, queryTitle: string, media: 'movie' | 't
   }
 }
 
-export async function lookupMediaArtwork(attrs: Record<string, unknown>): Promise<string | null> {
-  const spec = querySpec(attrs);
-  if (!spec || typeof fetch !== 'function') return null;
+async function fetchYouTube(title: string, channel: string | null, key: string): Promise<string | null> {
+  try {
+    const q = channel ? `${title} ${channel}` : title;
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`, { signal: timeoutSignal() });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { items?: { snippet?: { title?: string; thumbnails?: Record<string, { url?: string }> } }[] } | null;
+    const snippet = data?.items?.[0]?.snippet;
+    if (!snippet || !titlesOverlap(title, snippet.title)) return null;
+    const t = snippet.thumbnails ?? {};
+    return str(t.maxres?.url) ?? str(t.high?.url) ?? str(t.medium?.url) ?? str(t.default?.url);
+  } catch {
+    return null;
+  }
+}
 
-  hydrateCache();
-  if (lookupCache.has(spec.key)) return lookupCache.get(spec.key) ?? null;
-
-  const existing = pendingLookups.get(spec.key);
-  if (existing) return existing;
-
-  const run = (async (): Promise<string | null> => {
-    let url: string | null = null;
-    if (spec.kind === 'tv') {
-      url = (await fetchTvMaze(spec.title)) ?? (await fetchItunes(spec.title, spec.title, 'tvShow'));
-    } else if (spec.kind === 'podcast') {
-      const term = spec.artist ? `${spec.title} ${spec.artist}` : spec.title;
-      url = await fetchItunes(term, spec.title, 'podcast');
-    } else if (spec.kind === 'music') {
-      const term = spec.artist ? `${spec.title} ${spec.artist}` : spec.title;
-      url = await fetchItunes(term, spec.title, 'music');
-    } else {
-      url = (await fetchItunes(spec.title, spec.title, 'movie')) ?? (await fetchTvMaze(spec.title));
+async function fetchAppIcon(bundleId: string): Promise<string | null> {
+  // Some apps are only in one country's store (RTBF Auvio): the user's region first, then the US store.
+  const region = typeof navigator !== 'undefined' ? navigator.language?.split('-')[1]?.toLowerCase() : undefined;
+  for (const country of [...new Set([region, 'us'].filter(Boolean))]) {
+    try {
+      const res = await fetch(`https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(bundleId)}&country=${country}`, { signal: timeoutSignal() });
+      if (!res.ok) continue;
+      const data = (await res.json()) as { results?: { artworkUrl512?: string; artworkUrl100?: string }[] } | null;
+      const app = data?.results?.[0];
+      const url = str(app?.artworkUrl512) ?? str(app?.artworkUrl100);
+      if (url) return url;
+    } catch {
+      // Try the next store.
     }
-    saveCache(spec.key, url);
-    if (url) notify();
-    return url;
-  })().finally(() => {
-    pendingLookups.delete(spec.key);
-  });
+  }
+  return null;
+}
 
-  pendingLookups.set(spec.key, run);
-  return run;
+function lookupByTitle(spec: NonNullable<ReturnType<typeof querySpec>>): Promise<string | null> {
+  const term = spec.artist ? `${spec.title} ${spec.artist}` : spec.title;
+  if (spec.kind === 'tv') return fetchTvMaze(spec.title).then((url) => url ?? fetchItunes(spec.title, spec.title, 'tvShow'));
+  if (spec.kind === 'podcast') return fetchItunes(term, spec.title, 'podcast');
+  if (spec.kind === 'music') return fetchItunes(term, spec.title, 'music');
+  return fetchItunes(spec.title, spec.title, 'movie').then((url) => url ?? fetchTvMaze(spec.title));
+}
+
+function runLookup(key: string, run: () => Promise<string | null>): Promise<string | null> {
+  const existing = pendingLookups.get(key);
+  if (existing) return existing;
+  const job = run()
+    .then((url) => {
+      saveCache(key, url);
+      if (url) notify();
+      return url;
+    })
+    .finally(() => pendingLookups.delete(key));
+  pendingLookups.set(key, job);
+  return job;
+}
+
+export async function lookupMediaArtwork(attrs: Record<string, unknown>): Promise<string | null> {
+  if (typeof fetch !== 'function') return null;
+  hydrateCache();
+  for (const { key, run } of lookupsFor(attrs)) {
+    const url = lookupCache.has(key) ? lookupCache.get(key) ?? null : await runLookup(key, run);
+    if (url) return url;
+  }
+  return null;
 }

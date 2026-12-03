@@ -16,6 +16,8 @@ import type { ResolvedEntity } from '@/types';
 import { applySampleAction, type Artwork, type MediaAction, type MediaHome, type Shelf } from '../lib/mediaHome';
 import { sampleMediaHome } from '../lib/media/sampleMedia';
 import { lookupMediaArtwork, subscribeArtwork } from '../lib/media/artworkFallback';
+import { withLinkedInputs } from '../lib/media/inputLinks';
+import { useMediaPreferences } from './useMediaPreferences';
 import { livePlayers, mediaCalls } from '../lib/media/live';
 import { appsShelf, foldersOf, noteRecent, recentShelf, shelfOf, type BrowseNode, type RecentEntry } from '../lib/media/library';
 import { useServiceCall } from '../widgets/shared/useServiceCall';
@@ -84,7 +86,11 @@ export function useMediaHome() {
   const { entities, registry, server, connection, loading } = useAutoLayoutStore(
     useShallow((s) => ({ entities: s.resolvedEntities, registry: s.rawEntityRegistry, server: s.serverUrl, connection: s.connectionStatus, loading: s.isLoading }))
   );
-  const media = useMemo(() => Object.values(entities).filter((e): e is ResolvedEntity => e?.domain === 'media_player'), [entities]);
+  const links = useMediaPreferences();
+  const media = useMemo(
+    () => [...withLinkedInputs(Object.values(entities).filter((e): e is ResolvedEntity => e?.domain === 'media_player'), (id) => entities[id], links)],
+    [entities, links]
+  );
   const demo = haWebSocketService.isDemo();
   const offline = connection === 'disconnected';
 

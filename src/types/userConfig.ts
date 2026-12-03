@@ -214,6 +214,10 @@ export interface UserDashboardConfig {
     defaultOverviewTab?: string;
     roomDefaultViews?: Record<string, 'all' | 'now'>;
     selectedCameras?: string[] | null;
+    /** YouTube Data API key: thumbnails for YouTube on players that send no video id (Apple TV). */
+    youtubeApiKey?: string | null;
+    /** TV entity → input (`source`) → the media player behind it. */
+    mediaInputLinks?: Record<string, Record<string, string>>;
   };
   layoutSharing?: LayoutSharingConfig;
   userLayouts?: Record<string, UserLayoutOverlay>;

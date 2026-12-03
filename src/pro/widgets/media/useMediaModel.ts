@@ -4,6 +4,8 @@ import { haWebSocketService } from '@/services/haWebSocket';
 import type { AutoLayoutStoreState } from '@/store/useAutoLayoutStore';
 import type { ResolvedEntity } from '@/types';
 import { buildMediaOverviewModel, type ProMediaOverviewModel } from '../../lib/overviewMedia';
+import { withLinkedInputs, type MediaInputLinks } from '../../lib/media/inputLinks';
+import { useMediaPreferences } from '../../hooks/useMediaPreferences';
 import { isVisibleEntity, useDerivedModel } from '../shared/entities';
 
 /** The player the card and sheet show (shared, so choosing one in the sheet updates the card). */
@@ -28,9 +30,9 @@ const allEntities = (resolved: Record<string, ResolvedEntity> | undefined) => {
 const mediaKey = (m: ProMediaOverviewModel) =>
   JSON.stringify([m.players, m.activePlayer?.entityId, m.activeEntity?.attributes?.media_position_updated_at]);
 
-export function buildMediaModelFromStore(s: AutoLayoutStoreState, selected: string | null, isDemo: boolean): ProMediaOverviewModel {
+export function buildMediaModelFromStore(s: AutoLayoutStoreState, selected: string | null, isDemo: boolean, links?: MediaInputLinks): ProMediaOverviewModel {
   return buildMediaOverviewModel({
-    mediaEntities: (s.domainGroups.media_player ?? EMPTY).filter(isVisibleEntity),
+    mediaEntities: [...withLinkedInputs((s.domainGroups.media_player ?? EMPTY).filter(isVisibleEntity), (id) => s.resolvedEntities?.[id], links)],
     selectedEntityId: selected,
     devices: s.devices,
     allEntities: allEntities(s.resolvedEntities),
@@ -41,6 +43,7 @@ export function buildMediaModelFromStore(s: AutoLayoutStoreState, selected: stri
 export function useMediaModel(): ProMediaOverviewModel {
   const selected = useMediaSelection((s) => s.selected);
   const isDemo = haWebSocketService.isDemo();
-  const build = useCallback((s: AutoLayoutStoreState) => buildMediaModelFromStore(s, selected, isDemo), [selected, isDemo]);
+  const links = useMediaPreferences();
+  const build = useCallback((s: AutoLayoutStoreState) => buildMediaModelFromStore(s, selected, isDemo, links), [selected, isDemo, links]);
   return useDerivedModel(build, mediaKey);
 }
