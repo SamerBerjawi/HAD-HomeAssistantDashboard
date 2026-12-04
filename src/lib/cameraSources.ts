@@ -102,6 +102,8 @@ export function getConfiguredRtspCameras(
   return resolvedCameras.filter(isSurveillanceCamera);
 }
 
+export const getSelectableCameras = getConfiguredRtspCameras;
+
 /**
  * Checks if a specific camera entity has a configured RTSP stream.
  */

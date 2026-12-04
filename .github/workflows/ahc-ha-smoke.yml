@@ -1,0 +1,45 @@
+name: At Home Cards in Home Assistant
+# Smoke-tests every card inside a real HA (demo integration) on the oldest release hacs.json declares,
+# the current release and the beta. A beta failure is reported but does not fail the run: it is the
+# early warning for the next HA release.
+on:
+  pull_request:
+    paths: ['src/pro/**', 'packages/lovelace-cards/**', 'tests/ha/**', 'vite.cards.config.ts', 'playwright.ha.config.ts', 'package-lock.json']
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04 # Playwright 1.56 has no Chromium for ubuntu-latest (26.04) yet
+    strategy:
+      fail-fast: false
+      matrix:
+        ha: [minimum, stable, beta]
+    continue-on-error: ${{ matrix.ha == 'beta' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pick the HA image
+        run: |
+          version='${{ matrix.ha }}'
+          if [ "$version" = minimum ]; then version=$(jq -r .homeassistant packages/lovelace-cards/hacs.json); fi
+          echo "HA_VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cards
+      - run: docker compose -f tests/ha/compose.yaml up -d
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ha
+      - if: failure()
+        run: docker compose -f tests/ha/compose.yaml logs --tail 300
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ha-smoke-${{ matrix.ha }}
+          path: test-results/

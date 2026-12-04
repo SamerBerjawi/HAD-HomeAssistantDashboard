@@ -8,6 +8,7 @@ import { haWebSocketService } from '../../services/haWebSocket';
 import { scheduleRecompute } from './recompute';
 import { confirmedStates, isSecurityCriticalEntity, collectServiceEntityIds, toServiceError, restoreConfirmedStates, reportServiceFailure } from './optimistic';
 import type { AutoLayoutStoreState, SetState, GetState } from './types';
+import { withLockCode } from '../../pro/lib/actionGuard';
 
 export const createServiceSlice = (set: SetState, get: GetState): Pick<AutoLayoutStoreState, 'updateEntityState' | 'callHAService'> => ({
   updateEntityState: (entityId: string, newState?: string | null, newAttributes?: Record<string, any>) => {
@@ -50,6 +51,10 @@ export const createServiceSlice = (set: SetState, get: GetState): Pick<AutoLayou
 
   callHAService: async (domain: string, service: string, serviceData: Record<string, any> = {}, target: any = {}) => {
     const isDemo = haWebSocketService.isDemo();
+    // A lock with a PIN asks for it first; cancelled = nothing is sent and nothing changes on screen.
+    const guarded = await withLockCode(domain, service, serviceData, target?.entity_id ? [target.entity_id].flat() : [], (id) => get().states[id]);
+    if (!guarded) return;
+    serviceData = guarded;
 
     // Optimistic local update, applied before the call: by the time HA answers, its real
     // state_changed event has usually arrived and must not be overwritten. Relative services

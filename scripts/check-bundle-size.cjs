@@ -3,14 +3,17 @@
  * bytes (what the server actually sends, see compress-dist.cjs); images count at full size.
  *
  * Usage: node scripts/check-bundle-size.cjs [distDir]
+ * With the Lovelace cards build (build/at-home-cards) it checks the card budgets instead.
  */
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
 const distDir = path.resolve(process.argv[2] || path.join(__dirname, '..', 'dist'));
-const assetsDir = path.join(distDir, 'assets');
 const KB = 1024;
+// The cards build has no index.html: at-home-cards.js is the entry and every chunk sits next to it.
+const cards = fs.existsSync(path.join(distDir, 'at-home-cards.js'));
+const assetsDir = cards ? distDir : path.join(distDir, 'assets');
 
 const BUDGETS = {
   mainJs: 280 * KB, // entry chunk alone
@@ -19,6 +22,10 @@ const BUDGETS = {
   anyChunk: 240 * KB, // any single lazily loaded chunk (MapLibre GL basemap is ~230 KB)
   precache: 2.25 * 1024 * KB, // everything the service worker downloads on install (2,040 KB measured after the file splits; each lazy chunk adds a file)
 };
+if (cards) {
+  BUDGETS.startupJs = 420 * KB; // what every dashboard parses, styles included (377 KB measured, 29 Nov 2026)
+  BUDGETS.anyChunk = 90 * KB; // RoomPage is 66 KB
+}
 
 const brotliSize = (file) =>
   fs.existsSync(`${file}.br`)
@@ -33,17 +40,20 @@ const checkBudget = (label, size, budget) => {
   if (size > budget) failures.push(label);
 };
 
-// The entry chunk is the one index.html loads as a module script
-const indexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
-const entryJs = indexHtml.match(/<script[^>]+type="module"[^>]+src="\/?(assets\/[^"]+\.js)"/)?.[1];
-const entryCss = indexHtml.match(/<link[^>]+rel="stylesheet"[^>]+href="\/?(assets\/[^"]+\.css)"/)?.[1];
-if (!entryJs) {
-  console.error('Could not find the entry script in dist/index.html');
-  process.exit(1);
-}
-checkBudget(`main JS (${path.basename(entryJs)})`, brotliSize(path.join(distDir, entryJs)), BUDGETS.mainJs);
-if (entryCss) {
-  checkBudget(`main CSS (${path.basename(entryCss)})`, brotliSize(path.join(distDir, entryCss)), BUDGETS.mainCss);
+let entryJs = 'at-home-cards.js';
+if (!cards) {
+  // The entry chunk is the one index.html loads as a module script
+  const indexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf-8');
+  entryJs = indexHtml.match(/<script[^>]+type="module"[^>]+src="\/?(assets\/[^"]+\.js)"/)?.[1];
+  const entryCss = indexHtml.match(/<link[^>]+rel="stylesheet"[^>]+href="\/?(assets\/[^"]+\.css)"/)?.[1];
+  if (!entryJs) {
+    console.error('Could not find the entry script in dist/index.html');
+    process.exit(1);
+  }
+  checkBudget(`main JS (${path.basename(entryJs)})`, brotliSize(path.join(distDir, entryJs)), BUDGETS.mainJs);
+  if (entryCss) {
+    checkBudget(`main CSS (${path.basename(entryCss)})`, brotliSize(path.join(distDir, entryCss)), BUDGETS.mainCss);
+  }
 }
 
 // Everything reachable from the entry through static imports is on the critical path (PERF-001).
@@ -73,7 +83,7 @@ checkBudget(`startup JS (${startupFiles.size} chunks)`, startupSize, BUDGETS.sta
 
 let largest = { name: '', size: 0 };
 for (const name of fs.readdirSync(assetsDir)) {
-  if (!name.endsWith('.js') || `assets/${name}` === entryJs) continue;
+  if (!name.endsWith('.js') || (cards ? startupFiles.has(name) : `assets/${name}` === entryJs)) continue;
   const size = brotliSize(path.join(assetsDir, name));
   if (size > largest.size) largest = { name, size };
 }

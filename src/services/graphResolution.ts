@@ -270,11 +270,11 @@ export function resolveHAGraph(
     const assignedFloorId = assignedArea?.floor_id || null;
     const assignedFloor = assignedFloorId ? floorMap.get(assignedFloorId) || null : null;
 
-    // Determine friendly name
+    // Determine friendly name (prefer user-customized entity name, then HA live friendly_name which reflects device renames, before raw original_name)
     const friendlyName =
       regEntry?.name ||
-      regEntry?.original_name ||
       liveState.attributes.friendly_name ||
+      regEntry?.original_name ||
       entityId;
 
     // Parse attributes
@@ -715,11 +715,13 @@ export function resolveHAGraph(
 
   // 5. Build Resolved Zones
   const resolvedZones: HAZone[] = [];
+  // Collect people once instead of rescanning every state per zone
+  const persons = Object.values(states).filter(p => p.entity_id.startsWith('person.'));
   for (const [eid, st] of Object.entries(states)) {
     if (eid.startsWith('zone.')) {
       const zoneName = st.attributes.friendly_name || eid.replace('zone.', '');
-      const personsInZone = Object.values(states)
-        .filter(p => p.entity_id.startsWith('person.') && p.state.toLowerCase() === zoneName.toLowerCase())
+      const personsInZone = persons
+        .filter(p => p.state.toLowerCase() === zoneName.toLowerCase())
         .map(p => p.attributes.friendly_name || p.entity_id);
 
       resolvedZones.push({

@@ -18,6 +18,14 @@
         "dev:pro"
       ],
       "port": 3000
+    },
+    {
+      "name": "ahc-parity",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "build/ahc-parity/serve.mjs"
+      ],
+      "port": 4180
     }
   ]
 }

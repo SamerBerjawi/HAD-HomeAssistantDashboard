@@ -1,0 +1,9 @@
+# Test Home Assistant with the demo integration and the built cards (npm run build:cards first).
+# HA_VERSION=beta docker compose -f tests/ha/compose.yaml up -d
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:${HA_VERSION:-stable}
+    ports: ['8123:8123']
+    volumes:
+      - ./configuration.yaml:/config/configuration.yaml:ro
+      - ../../build/at-home-cards:/config/www/at-home-cards:ro

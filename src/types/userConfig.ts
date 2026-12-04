@@ -7,6 +7,31 @@ export type TileLayoutMode = 'compact' | 'full' | 'hybrid';
 
 export type LayoutBreakpoint = 'mobile' | 'laptop' | 'desktop';
 
+export type LayoutMode = 'auto' | 'custom';
+
+export type AreaPrimaryMetric = 'auto' | 'temperature' | 'humidity' | 'power' | 'air_quality' | 'none';
+
+export type EntityDisplayRole = 'auto' | 'light' | 'switch' | 'plug' | 'helper';
+
+export interface LayoutSharingConfig {
+  shareLayoutsWithUsers: boolean;
+}
+
+export interface UserLayoutOverlay {
+  useSharedLayout?: boolean;
+  overviewMode?: LayoutMode;
+  roomsMode?: LayoutMode;
+  roomModes?: Record<string, LayoutMode>;
+  proOverviewLayout?: Record<string, unknown>;
+  proRooms?: Record<string, unknown>;
+  proAreaLayouts?: Record<string, unknown>;
+  favoriteAreas?: string[];
+  defaultOverviewTab?: string;
+  roomDefaultViews?: Record<string, 'all' | 'now'>;
+  classicOverview?: OverviewConfig;
+  classicResponsiveLayoutOverrides?: ResponsiveLayoutOverrides;
+}
+
 export interface BreakpointLayoutOverride {
   colSpan?: 1 | 2 | 3 | 4 | 6 | 8 | 12;
   rowSpan?: 1 | 2 | 3 | 4;
@@ -84,6 +109,8 @@ export interface UserDashboardConfig {
       vehicleImageUrl?: string;
       targetSocDefault?: number;
       batteryCapacityKwh?: number;
+      /** The car's device: the finder reads only its entities (the Car card's editor sets it). */
+      deviceId?: string;
     };
     bike: {
       customName?: string;
@@ -123,6 +150,11 @@ export interface UserDashboardConfig {
       color?: string | null;
       backgroundImageUrl?: string | null;
       picture?: string | null;
+      primaryMetric?: AreaPrimaryMetric | null;
+      primaryTempEntityId?: string | null;
+      primaryHumidityEntityId?: string | null;
+      quickActions?: string[] | null;
+      extraEntityIds?: string[] | null;
       order?: number;
     }>;
   };
@@ -130,7 +162,18 @@ export interface UserDashboardConfig {
     hiddenEntityIds?: string[];
     nameOverrides?: Record<string, string>;
     iconOverrides?: Record<string, string>;
-    customizations?: Record<string, { customName?: string; name?: string; customIcon?: string; icon?: string; hidden?: boolean }>;
+    customizations?: Record<
+      string,
+      {
+        customName?: string;
+        name?: string;
+        customIcon?: string;
+        icon?: string;
+        hidden?: boolean;
+        displayRole?: EntityDisplayRole | null;
+        confirmAction?: boolean | null;
+      }
+    >;
   };
   cameras: {
     defaultStreamType: 'auto' | 'live' | 'snapshot';
@@ -152,6 +195,8 @@ export interface UserDashboardConfig {
   };
   navigation?: {
     hiddenPages?: string[];
+    /** Page ids in the user's menu order (Customize hub); pages not listed keep their default place. */
+    pageOrder?: string[];
   };
   preferences?: {
     backgroundStyle?: 'glow' | 'flat';
@@ -164,7 +209,22 @@ export interface UserDashboardConfig {
     selectedWeatherEntityId?: string | null;
     selectedAlarmEntityId?: string | null;
     dismissedNotificationIds?: string[];
+    overviewMode?: LayoutMode;
+    roomsMode?: LayoutMode;
+    roomModes?: Record<string, LayoutMode>;
+    proOverviewLayout?: Record<string, unknown>;
+    proRooms?: Record<string, unknown>;
+    proAreaLayouts?: Record<string, unknown>;
+    defaultOverviewTab?: string;
+    roomDefaultViews?: Record<string, 'all' | 'now'>;
+    selectedCameras?: string[] | null;
+    /** YouTube Data API key: thumbnails for YouTube on players that send no video id (Apple TV). */
+    youtubeApiKey?: string | null;
+    /** TV entity → input (`source`) → the media player behind it. */
+    mediaInputLinks?: Record<string, Record<string, string>>;
   };
+  layoutSharing?: LayoutSharingConfig;
+  userLayouts?: Record<string, UserLayoutOverlay>;
   profile?: {
     name?: string;
     email?: string;
@@ -240,6 +300,7 @@ export interface ConfigContextType {
   lastSuccessfulSync: string | null;
   isDragActive?: boolean;
   setDragActive?: (active: boolean) => void;
+  currentUser?: { id: string; name: string; isAdmin: boolean } | null;
   updateConfig: (
     partialOrUpdater:
       | DeepPartial<UserDashboardConfig>
@@ -249,6 +310,7 @@ export interface ConfigContextType {
   flushPendingSave: () => Promise<UserDashboardConfig>;
   uploadVehicleAsset: (fileOrDataUrl: File | string, key: string) => Promise<string>;
   resetConfig: () => Promise<UserDashboardConfig>;
+  refreshConfig?: () => Promise<void>;
   exportConfigJson: () => string;
   importConfigJson: (jsonStr: string) => Promise<boolean>;
 }
@@ -330,6 +392,10 @@ export const DEFAULT_USER_CONFIG: UserDashboardConfig = {
     selectedAlarmEntityId: null,
     dismissedNotificationIds: []
   },
+  layoutSharing: {
+    shareLayoutsWithUsers: true
+  },
+  userLayouts: {},
   profile: {
     name: 'Samer Berjawi',
     email: 'admin@homz.ai',

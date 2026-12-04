@@ -1092,7 +1092,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       temperature: 21.0,
       target_temp: 21.0,
       current_humidity: 48,
-      hvac_action: 'cooling',
+      hvac_action: 'cooling', hvac_modes: ['off', 'heat', 'cool', 'heat_cool', 'auto', 'fan_only'],
       fan_mode: 'auto',
       power: 320
     }
@@ -1271,7 +1271,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       current_temperature: 20.5,
       temperature: 21.0,
       target_temp: 21.0,
-      hvac_action: 'idle',
+      hvac_action: 'idle', hvac_modes: ['off', 'cool', 'heat', 'dry', 'fan_only'],
       fan_mode: 'quiet',
       power: 180,
       current_humidity: 50
@@ -3456,11 +3456,9 @@ export const MOCK_STATES: Record<string, HAState> = {
   'sensor.living_room_tp_link_router_cpu_used': {
     entity_id: 'sensor.living_room_tp_link_router_cpu_used',
     state: '28.5',
-    attributes: {
-      friendly_name: 'TP-Link Router CPU Used',
-      unit_of_measurement: '%'
-    }
+    attributes: { friendly_name: 'TP-Link Router CPU Used', unit_of_measurement: '%' }
   },
+  'sensor.living_room_tp_link_router_internet_status': { entity_id: 'sensor.living_room_tp_link_router_internet_status', state: 'connected', attributes: { friendly_name: 'TP-Link Router Internet status' } },
   'sensor.living_room_tp_link_router_memory_used': {
     entity_id: 'sensor.living_room_tp_link_router_memory_used',
     state: '64.2',
@@ -3841,7 +3839,7 @@ export const MOCK_STATES: Record<string, HAState> = {
   },
   'sensor.ookla_speedtest_last_test': {
     entity_id: 'sensor.ookla_speedtest_last_test',
-    state: '14 minutes ago',
+    state: new Date(Date.now() - 14 * 60_000).toISOString(),
     attributes: {
       friendly_name: 'Last Speed Test'
     }
@@ -3861,7 +3859,7 @@ export const MOCK_STATES: Record<string, HAState> = {
     }
   },
 
-  // ---------------- Connected Network Devices (Device Trackers) ----------------
+  // ---------------- Connected Network Devices (Device Trackers; connection / ip / mac / signal / *_speed are the tplink_router integration's own) ----------------
   'device_tracker.samers_macbook_pro_m3_max': {
     entity_id: 'device_tracker.samers_macbook_pro_m3_max',
     state: 'home',
@@ -3873,7 +3871,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -48,
       download_speed_kbps: 18400,
       upload_speed_kbps: 6200,
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.102', mac: 'E4-5F-01-23-45-67', signal: -48, down_speed: 18400000, up_speed: 6200000, source_type: 'router'
     }
   },
   'device_tracker.home_assistant_green_host': {
@@ -3887,7 +3885,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: 0,
       download_speed_kbps: 210,
       upload_speed_kbps: 180,
-      source_type: 'router'
+      connection: 'wired', ip: '192.168.68.80', mac: 'D8-9C-E4-56-78-9A', down_speed: 210000, up_speed: 180000, source_type: 'router'
     }
   },
   'device_tracker.ugreen_dxp4800_plus_nas': {
@@ -3901,7 +3899,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: 0,
       download_speed_kbps: 14200,
       upload_speed_kbps: 6800,
-      source_type: 'router'
+      connection: 'wired', ip: '192.168.68.81', mac: 'BC-D0-74-11-22-33', down_speed: 14200000, up_speed: 6800000, source_type: 'router'
     }
   },
   'device_tracker.living_room_apple_tv_4k': {
@@ -3915,7 +3913,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -54,
       download_speed_kbps: 8500,
       upload_speed_kbps: 45,
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.115', mac: 'A4-C3-F0-88-99-AA', signal: -54, down_speed: 8500000, up_speed: 45000, source_type: 'router'
     }
   },
   'device_tracker.office_smart_lamp': {
@@ -3929,7 +3927,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -68,
       download_speed_kbps: 2,
       upload_speed_kbps: 4,
-      source_type: 'router'
+      connection: 'iot', ip: '192.168.68.140', mac: '34-7E-5C-99-88-77', signal: -68, down_speed: 2000, up_speed: 4000, source_type: 'router'
     }
   },
   'device_tracker.tesla_wall_connector_gen3': {
@@ -3943,7 +3941,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -72,
       download_speed_kbps: 15,
       upload_speed_kbps: 8,
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.190', mac: 'F0-18-98-44-55-66', signal: -72, down_speed: 15000, up_speed: 8000, source_type: 'router'
     }
   },
   'device_tracker.ipad_pro_13_m4': {
@@ -3957,7 +3955,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -51,
       download_speed_kbps: 2400,
       upload_speed_kbps: 120,
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.105', mac: '70-EE-50-33-44-55', signal: -51, down_speed: 2400000, up_speed: 120000, source_type: 'router'
     }
   },
   'device_tracker.ecobee_premium_thermostat': {
@@ -3971,7 +3969,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       signal_strength: -64,
       download_speed_kbps: 5,
       upload_speed_kbps: 12,
-      source_type: 'router'
+      connection: 'iot', ip: '192.168.68.145', mac: '48-D7-05-12-34-56', signal: -64, down_speed: 5000, up_speed: 12000, source_type: 'router'
     }
   },
   'device_tracker.samers_iphone_15_pro': {
@@ -3983,7 +3981,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       mac_address: '3A:88:9C:21:44:D1',
       band: '5ghz',
       last_seen: '2 hours ago',
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.103', mac: '3A-88-9C-21-44-D1', source_type: 'router'
     }
   },
   'device_tracker.nintendo_switch_oled': {
@@ -3995,7 +3993,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       mac_address: '9C:E6:E7:55:66:77',
       band: '5ghz',
       last_seen: '1 day ago',
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.120', mac: '9C-E6-E7-55-66-77', source_type: 'router'
     }
   },
   'device_tracker.guests_pixel_8': {
@@ -4007,7 +4005,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       mac_address: 'F8:4D:89:12:88:99',
       band: 'guest',
       last_seen: '3 days ago',
-      source_type: 'router'
+      connection: 'guest', ip: '192.168.68.199', mac: 'F8-4D-89-12-88-99', source_type: 'router'
     }
   },
   'device_tracker.sonos_move_portable': {
@@ -4019,7 +4017,7 @@ export const MOCK_STATES: Record<string, HAState> = {
       mac_address: '5C:AA:FD:33:22:11',
       band: '2.4ghz',
       last_seen: '5 hours ago',
-      source_type: 'router'
+      connection: 'host', ip: '192.168.68.160', mac: '5C-AA-FD-33-22-11', source_type: 'router'
     }
   }
 };
