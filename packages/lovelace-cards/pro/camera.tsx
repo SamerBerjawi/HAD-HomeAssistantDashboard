@@ -2,6 +2,9 @@ import { forwardRef,useEffect,useImperativeHandle,useRef,useState } from 'react'
 import { useRuntime } from './runtime';
 import type { ProCameraPlayerHandle } from '../../../src/pro/components/security/ProCameraPlayer';
 import type { ResolvedEntity } from '@/types';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Video01Icon } from '@hugeicons/core-free-icons';
+import { cn } from '@/lib/utils';
 export const ProCameraPlayer=forwardRef<ProCameraPlayerHandle,{
   camera:ResolvedEntity;live:boolean;className?:string;onStatus?:(status:'live'|'idle'|'error')=>void
 }>(function Player({camera,live,className,onStatus},ref){
@@ -14,6 +17,10 @@ export const ProCameraPlayer=forwardRef<ProCameraPlayerHandle,{
   latest.current = {hass, onStatus};
   const [registered, setRegistered] = useState(() => !!customElements.get('webrtc-camera'));
   const [attempt, setAttempt] = useState(0);
+  const picture = camera.attributes?.entity_picture as string | undefined;
+  const [failedPicture, setFailedPicture] = useState<string | null>(null);
+  const offline = camera.state === 'unavailable' || camera.state === 'off';
+  const showPicture = !!picture && !offline && failedPicture !== picture;
   useEffect(() => {
     if (registered || !live) return;
     let active = true;
@@ -44,7 +51,8 @@ export const ProCameraPlayer=forwardRef<ProCameraPlayerHandle,{
         stream.allowExoPlayer = false;
       }
       stream.hass = current;
-      stream.style.cssText = 'display:block;width:100%;height:100%';
+      // Over the snapshot, which stays visible until the stream draws
+      stream.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%';
       player.current = stream;
       container!.append(stream);
       timer = setInterval(() => {
@@ -74,8 +82,15 @@ export const ProCameraPlayer=forwardRef<ProCameraPlayerHandle,{
     }
     return host.current ? find(host.current):null;
   }
-  useImperativeHandle(ref,()=>({get video(){return video();},enterFullscreen:()=>{void host.current?.requestFullscreen();},retry:()=>setAttempt(value=>value+1)}));
-  return <div ref={host} className={className}>{!live && camera.attributes.entity_picture && <img className="size-full object-cover" alt={camera.name} src={camera.attributes.entity_picture}/>}</div>;
+  useImperativeHandle(ref,()=>({get video(){return video();},enterFullscreen:()=>{void host.current?.parentElement?.requestFullscreen();},retry:()=>setAttempt(value=>value+1)}));
+  // HA can fail to make a still (stream-only cameras): show the camera icon, not a broken image
+  return <div className={cn('relative overflow-hidden bg-black', className)}>
+    {showPicture
+      ? <img className="absolute inset-0 size-full object-cover" alt="" loading="lazy" decoding="async" src={picture} onError={() => setFailedPicture(picture!)}/>
+      : <span aria-hidden="true" className="absolute inset-0 grid place-items-center text-white/40"><HugeiconsIcon icon={Video01Icon} size={28}/></span>}
+    {/* The HA stream element is appended here, outside React's children */}
+    <div ref={host} className="absolute inset-0"/>
+  </div>;
 });
 export async function captureAndDownloadSnapshot(video:HTMLVideoElement|null,entity:ResolvedEntity){
   if(!video?.videoWidth)return false;

@@ -324,3 +324,12 @@ describe('securityLogic: garages, sirens, AI camera alerts & trigger diagnostics
     expect(events.map((e) => e.area)).toEqual([undefined, undefined, undefined]);
   });
 });
+
+describe('isSurveillanceCamera', () => {
+  it('leaves out vacuum floor-plan cameras, keeps real ones', async () => {
+    const { isSurveillanceCamera } = await import('@/lib/entityClassifiers');
+    expect(isSurveillanceCamera({ entity_id: 'camera.x40_saved_map_first_floor', name: 'Saved Map First Floor' })).toBe(false);
+    expect(isSurveillanceCamera({ entity_id: 'camera.hallway', name: 'Hallway Camera' })).toBe(true);
+    expect(isSurveillanceCamera({ entity_id: 'camera.eufy_e21', name: 'Eufy E21' })).toBe(true);
+  });
+});

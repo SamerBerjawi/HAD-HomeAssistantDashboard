@@ -269,6 +269,8 @@ export function isSurveillanceCamera(cam: { attributes?: Record<string, any>; en
     (id.includes('vacuum') && (id.includes('map') || id.includes('camera'))) ||
     (name.includes('vacuum') && name.includes('map')) ||
     name.endsWith(' map') ||
+    /\bmap\b/.test(name) || // "Saved Map First Floor" (vacuum floor plans)
+    /_map(_|$)/.test(id) ||
     name.includes('cleaning map') ||
     name.includes('floor map') ||
     model.includes('vacuum') ||

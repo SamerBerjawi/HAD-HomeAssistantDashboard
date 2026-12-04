@@ -62,7 +62,7 @@ export default function ProSecurity() {
   const cards: PageCard[] = [
     { key: 'status', section: 'status', name: 'Status', sizes: ['l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <div className="h-full [&>section]:min-h-full"><SecurityHero home={home} width={w} act={act} /></div>) },
     ...(allCameras.length
-      ? [{ key: 'cameras', section: 'cameras', name: 'Cameras', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, render: (_, full) => fit(full, (w) => <Stage home={home} width={w} View={LiveView} onChooseCameras={() => setPickerOpen(true)} />) } satisfies PageCard]
+      ? [{ key: 'cameras', section: 'cameras', name: 'Cameras', sizes: ['w', 'l'], size: { phone: 'l', wide: 'l' }, full: true, fit: true, render: (_, full) => fit(full, (w) => <Stage home={home} width={w} View={LiveView} onChooseCameras={() => setPickerOpen(true)} />) } satisfies PageCard]
       : []),
     ...home.devices.map((d) => ({
       key: d.entityId,
