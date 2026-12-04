@@ -8,6 +8,17 @@ import { applyActiveUrl } from './haUrlResolver';
 // only: the picture is the same whichever token fetched it, so a token refresh (every 30 minutes
 // with OAuth) doesn't re-download every photo and cover.
 const blobUrlCache = new Map<string, string>();
+// Camera snapshots get a new URL on every refresh and token rotation, so the cache is capped: the
+// oldest entry is dropped (and its blob freed) or a wall tablet's memory grows for as long as it runs.
+const BLOB_CACHE_MAX = 300;
+function cacheBlobUrl(key: string, url: string) {
+  blobUrlCache.delete(key);
+  blobUrlCache.set(key, url);
+  if (blobUrlCache.size <= BLOB_CACHE_MAX) return;
+  const [oldKey, oldUrl] = blobUrlCache.entries().next().value!;
+  blobUrlCache.delete(oldKey);
+  if (oldUrl.startsWith('blob:')) URL.revokeObjectURL(oldUrl);
+}
 const pendingPromises = new Map<string, Promise<string>>();
 
 /**
@@ -133,7 +144,7 @@ export async function loadHAImageBlob(
   const fallbackResult = async (activeToken: string): Promise<string> => {
     const proxied = await fetchViaImageProxy(url, activeToken, haBase);
     if (proxied) {
-      blobUrlCache.set(cacheKey, proxied);
+      cacheBlobUrl(cacheKey, proxied);
       return proxied;
     }
     // A picture HA serves without a login can still be shown directly: the fetch fails when HA
@@ -178,7 +189,7 @@ export async function loadHAImageBlob(
 
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
-      blobUrlCache.set(cacheKey, objectUrl);
+      cacheBlobUrl(cacheKey, objectUrl);
       return objectUrl;
     } catch {
       return await fallbackResult(activeToken);

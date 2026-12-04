@@ -5,6 +5,7 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   Camera01Icon,
+  RefreshIcon,
   Cancel01Icon,
   Video01Icon,
   VolumeHighIcon,
@@ -15,7 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useUserConfig } from '@/contexts/ConfigContext';
 import { cn } from '@/lib/utils';
 import type { ResolvedEntity } from '@/types';
-import { useWebRtcCamera, type CameraStreamStatus } from '../../hooks/useWebRtcCamera';
+import { useWebRtcCamera, type CameraStreamSource, type CameraStreamStatus } from '../../hooks/useWebRtcCamera';
 
 export interface ProCameraPlayerHandle {
   /** The <video> while live, for snapshots. */
@@ -42,6 +43,8 @@ interface ProCameraPlayerProps {
   className?: string;
 }
 
+const LIVE_FALLBACK_REFRESH_MS = 10_000;
+
 type FsVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
 type FsDocument = Document & { webkitFullscreenElement?: Element | null };
@@ -50,7 +53,7 @@ const fullscreenElement = () =>
   document.fullscreenElement ?? (document as FsDocument).webkitFullscreenElement ?? null;
 
 /** Same lookup as the classic CameraFeed: the configured go2rtc source for this camera. */
-function useStreamId(cameraId: string): string | null {
+function useStreamSource(cameraId: string): CameraStreamSource | null {
   const { config } = useUserConfig();
   const sources = config.cameras?.sources;
   if (!sources) return null;
@@ -63,7 +66,7 @@ function useStreamId(cameraId: string): string | null {
         (x.id && `camera.${x.id}` === cameraId) ||
         (cameraId.startsWith('camera.') && x.id === cameraId.replace('camera.', ''))
     );
-  return s?.rtspUrl ? s.id || cameraId : null;
+  return s?.rtspUrl ? { id: s.id || cameraId, rtspUrl: s.rtspUrl, liveType: s.liveType } : null;
 }
 
 /**
@@ -88,9 +91,10 @@ export const ProCameraPlayer = forwardRef<ProCameraPlayerHandle, ProCameraPlayer
   ) {
     const { authState } = useAuth();
     const token = authState.tokens?.access_token || '';
-    const streamId = useStreamId(camera.entity_id);
+    const { config } = useUserConfig();
+    const source = useStreamSource(camera.entity_id);
     const offline = camera.state === 'unavailable' || camera.state === 'off';
-    const { stream, status, retry } = useWebRtcCamera(streamId, token, live && !offline);
+    const { stream, status, retry } = useWebRtcCamera(source, token, config.cameras?.defaultStreamType, live && !offline);
     const frame = useRef<HTMLDivElement>(null);
     const video = useRef<FsVideo>(null);
     const [playing, setPlaying] = useState(false);
@@ -101,16 +105,18 @@ export const ProCameraPlayer = forwardRef<ProCameraPlayerHandle, ProCameraPlayer
     const rawPicture = camera.attributes?.entity_picture as string | undefined;
     useEffect(() => setPictureFailed(false), [rawPicture]);
 
-    // Gentle periodic snapshot refresh for non-live thumbnails while tab is visible.
+    // Gentle periodic snapshot refresh while no video is playing (thumbnails, or a live view whose
+    // stream is not set up or failed) and the tab is visible.
+    const refreshMs = refreshIntervalMs ?? (live ? LIVE_FALLBACK_REFRESH_MS : undefined);
     useEffect(() => {
-      if (live || offline || !refreshIntervalMs || !rawPicture) return;
+      if (playing || offline || !refreshMs || !rawPicture) return;
       const id = window.setInterval(() => {
         if (document.visibilityState === 'visible') {
           setRefreshTick((t) => t + 1);
         }
-      }, refreshIntervalMs);
+      }, refreshMs);
       return () => window.clearInterval(id);
-    }, [live, offline, refreshIntervalMs, rawPicture]);
+    }, [playing, offline, refreshMs, rawPicture]);
 
     const picture =
       rawPicture && refreshTick > 0
@@ -132,7 +138,8 @@ export const ProCameraPlayer = forwardRef<ProCameraPlayerHandle, ProCameraPlayer
       v.srcObject = stream;
       v.muted = muted;
       if (stream) v.play().catch(() => {});
-    }, [stream, muted]);
+      // Not on `muted`: reassigning srcObject reloads the video, so toggling mute would flash black
+    }, [stream]);
 
     useImperativeHandle(
       ref,
@@ -213,6 +220,18 @@ export const ProCameraPlayer = forwardRef<ProCameraPlayerHandle, ProCameraPlayer
             playing ? 'opacity-100' : 'opacity-0'
           )}
         />
+        {live && !offline && status === 'error' ? (
+          <Button
+            isIconOnly
+            size="sm"
+            variant="secondary"
+            aria-label={`Retry live stream: ${camera.name || camera.entity_id}`}
+            onPress={retry}
+            className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/55 text-white backdrop-blur-md"
+          >
+            <HugeiconsIcon icon={RefreshIcon} size={16} />
+          </Button>
+        ) : null}
         {pseudoFullscreen && (
           <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-black/70 to-transparent p-4 pt-[max(16px,env(safe-area-inset-top))]">
             <span className="truncate text-sm font-semibold text-white">

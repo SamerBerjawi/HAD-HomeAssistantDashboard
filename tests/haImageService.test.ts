@@ -109,4 +109,20 @@ describe('haImageService.loadHAImageBlob', () => {
     expect(result).toBe('');
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it('frees the oldest blob once the cache is full (camera snapshots get a new URL on every refresh)', async () => {
+    vi.stubGlobal('window', {});
+    let n = 0;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:snap-${n++}`);
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Blob(['img'], { type: 'image/jpeg' }), { status: 200, headers: { 'content-type': 'image/jpeg' } })));
+
+    for (let i = 0; i < 301; i++) {
+      await loadHAImageBlob(`/api/camera_proxy/camera.cap_test?_r=${i}`, 'https://ha.example.com', 'test-token-1');
+    }
+
+    // Earlier tests' pictures share the module cache, so assert on the oldest snapshot only
+    expect(revoke).toHaveBeenCalledWith('blob:snap-0');
+    expect(revoke).not.toHaveBeenCalledWith('blob:snap-300');
+  });
 });

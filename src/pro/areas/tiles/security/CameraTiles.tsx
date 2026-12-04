@@ -14,6 +14,8 @@ import { EyeIcon, VideoOffIcon, ViewOffSlashIcon } from '@hugeicons/core-free-ic
 import { cn } from '@/lib/utils';
 import { TileFrame, TileName, TileState } from '../../tileKit';
 import { COVER, FullscreenButton, useCameraFullscreen } from '../../../widgets/cameras/useFullscreen';
+import { useAllDomainEntities } from '../../../widgets/shared/entities';
+import { ProCameraPlayer } from '../../../components/security/ProCameraPlayer';
 import { agoText, type CameraTileModel, type TileProps } from '../../tileTypes';
 import { ALARM, EventStrip, SEEN } from './securityParts';
 
@@ -53,7 +55,13 @@ function SwitchView({ e, act }: { e: CameraTileModel; act: TileProps<CameraTileM
   );
 }
 
-export function CameraWindow({ e, size, act, liveView, canFullscreen }: TileProps<CameraTileModel> & { liveView?: ReactNode; canFullscreen?: boolean }) {
+/** The real camera's WebRTC player; the studio's mock cameras have no entity and keep their drawn still. */
+function LivePlayer({ entityId }: { entityId: string }) {
+  const entity = useAllDomainEntities('camera').find((c) => c.entity_id === entityId);
+  return entity ? <ProCameraPlayer camera={entity} live className="absolute inset-0 size-full" /> : null;
+}
+
+export function CameraWindow({ e, size, act, liveView, canFullscreen = true }: TileProps<CameraTileModel> & { liveView?: ReactNode; canFullscreen?: boolean }) {
   const scrim = 'pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.35),transparent_35%,transparent_55%,rgba(0,0,0,0.7))]';
   const big = size === 'l' || size === 't';
   // Full screen starts the stream when it is a snapshot, and puts it back when full screen ends.
@@ -75,7 +83,7 @@ export function CameraWindow({ e, size, act, liveView, canFullscreen }: TileProp
     <TileFrame label={e.name} className={cn('bg-black text-white', !e.available && 'pro-surface bg-transparent text-current')}>
       <div ref={fullscreen.ref} className={cn('absolute inset-0 overflow-hidden', fullscreen.active && COVER)}>
         {e.available ? <div aria-hidden className="absolute inset-0" style={{ background: e.picture ?? undefined }} /> : <Offline compact={size === 'xs'} />}
-        {e.available && e.live ? liveView : null}
+        {e.available && e.live ? (liveView ?? <LivePlayer entityId={e.entityId} />) : null}
         {e.available ? <div className={scrim} /> : null}
         {e.available && !fullscreen.active ? <SwitchView e={e} act={act} /> : null}
         <div className={cn('pointer-events-none absolute inset-0 flex flex-col', size === 'xs' ? cn('justify-center pl-3', canFullscreen && e.available ? 'pr-11' : 'pr-3') : big ? 'p-4' : 'p-3')}>
